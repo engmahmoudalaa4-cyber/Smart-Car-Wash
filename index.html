@@ -1,0 +1,2325 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" class="dark">
+<head>
+  <script src="config.js"></script>
+  <meta charset="UTF-8" />
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#0a0a0c" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>حجز وإدارة</title>
+  <script>if (window.BRAND_CONFIG?.name) document.title = window.BRAND_CONFIG.name + ' | حجز وإدارة';</script>
+
+  <!-- Google Fonts: Cairo & Tajawal -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <!-- Leaflet JS & CSS for Interactive Location Picker -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Cairo', 'Tajawal', 'sans-serif'],
+          },
+          colors: {
+            navy: {
+              950: '#060b19',
+              900: '#0b132b',
+              800: '#1c2541',
+              700: '#2a3759',
+            },
+            cyanx: {
+              400: '#38bdf8',
+              500: '#0ea5e9',
+              600: '#0284c7',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    :root {
+      --brand-primary: #0ea5e9;
+      --brand-dark: #060b19;
+    }
+
+    body {
+      font-family: 'Cairo', 'Tajawal', sans-serif;
+      overflow-x: hidden;
+    }
+
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.3);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: var(--brand-primary);
+      border-radius: 9999px;
+    }
+
+    #booking-map {
+      height: 270px;
+      width: 100%;
+      border-radius: 1rem;
+      z-index: 10;
+    }
+
+    .glass-card {
+      background: rgba(28, 37, 65, 0.65);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(56, 189, 248, 0.15);
+    }
+
+    html:not(.dark) .glass-card {
+      background: rgba(255, 255, 255, 0.92);
+      border: 1px solid rgba(203, 213, 225, 0.9);
+      box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.06);
+    }
+
+    .fade-in {
+      animation: fadeIn 0.25s ease-out forwards;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-900 dark:bg-navy-950 dark:text-slate-100 min-h-screen transition-colors duration-200 pb-20 md:pb-8">
+
+  <div id="toast-container" class="fixed top-4 left-4 right-4 md:left-auto md:right-6 md:w-96 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <div id="modal-backdrop" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div id="modal-box" class="bg-white dark:bg-navy-800 border border-slate-200 dark:border-cyanx-500/30 rounded-2xl max-w-lg w-full p-6 shadow-2xl fade-in max-h-[90vh] overflow-y-auto"></div>
+  </div>
+
+  <header class="sticky top-0 z-40 bg-white/90 dark:bg-navy-900/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand (Secret Staff Trigger: 5 Taps or 2s Long Press) -->
+      <div id="brand-secret-trigger" 
+        class="flex items-center gap-3 select-none cursor-pointer active:scale-95 transition-transform">
+        <img id="brand-logo-img" alt="Logo"
+          class="hidden w-11 h-11 rounded-xl object-cover shadow-lg border border-cyanx-500/30 shrink-0" />
+        <div id="brand-icon-wrap" class="hidden w-11 h-11 rounded-xl bg-gradient-to-br from-cyanx-400 to-blue-600 flex items-center justify-center text-white shadow-lg shadow-cyanx-500/30 shrink-0">
+          <i class="fa-solid fa-car-wash text-xl"></i>
+          <i class="fa-solid fa-sparkles text-xs -mr-1 -mt-3"></i>
+        </div>
+        <div>
+          <h1 id="brand-name" class="font-extrabold text-lg md:text-xl tracking-tight bg-gradient-to-l from-cyanx-400 to-blue-500 bg-clip-text text-transparent"></h1>
+          <p id="brand-tagline" class="text-xs text-slate-500 dark:text-slate-400"></p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="exit-staff-btn" onclick="switchPortal('customer')"
+          class="hidden px-3.5 py-2 rounded-xl bg-slate-200 dark:bg-navy-800 hover:bg-cyanx-500 hover:text-white text-xs font-extrabold transition flex items-center gap-2 border border-slate-300 dark:border-slate-700">
+          <i class="fa-solid fa-arrow-right"></i> العودة لواجهة حجز العميل
+        </button>
+
+        <button onclick="toggleTheme()" title="تبديل المظهر" class="w-10 h-10 rounded-xl bg-slate-200 dark:bg-navy-800 hover:bg-cyanx-500/20 text-slate-700 dark:text-cyanx-400 flex items-center justify-center transition border border-slate-300 dark:border-slate-700">
+          <i id="theme-icon" class="fa-solid fa-sun"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+  <script>
+    (() => {
+      const c = window.BRAND_CONFIG || {};
+      const img = document.getElementById('brand-logo-img');
+      const icon = document.getElementById('brand-icon-wrap');
+      document.getElementById('brand-name').textContent = c.name || '';
+      document.getElementById('brand-tagline').textContent = c.tagline || '';
+      if (!c.logo) return icon.classList.remove('hidden');
+      img.onload = () => img.classList.remove('hidden');
+      img.onerror = () => icon.classList.remove('hidden');
+      img.src = c.logo;
+    })();
+  </script>
+
+  <main class="max-w-7xl mx-auto px-4 pt-6">
+    <!-- PORTAL 1: CUSTOMER BOOKING PORTAL -->
+    <section id="portal-customer" class="fade-in">
+      <div id="booking-status-banner" class="mb-6 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 border"></div>
+
+      <div id="booking-closed-card" class="hidden glass-card rounded-3xl p-8 md:p-12 text-center max-w-2xl mx-auto my-8">
+        <div class="w-20 h-20 rounded-full bg-rose-500/15 text-rose-500 flex items-center justify-center mx-auto mb-4 text-4xl">
+          <i class="fa-solid fa-door-closed"></i>
+        </div>
+        <h2 class="text-2xl font-extrabold mb-2">عذراً، الحجز مغلق حالياً</h2>
+        <p class="text-slate-600 dark:text-slate-400 mb-6">
+          تم إيقاف استقبال الحجوزات الجديدة مؤقتاً من قبل إدارة المغسلة. يمكنك التواصل معنا مباشرة عبر واتساب للاستفسار.
+        </p>
+        <a id="closed-whatsapp-link" href="#" target="_blank" class="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-6 py-3 rounded-xl shadow-lg transition">
+          <i class="fa-brands fa-whatsapp text-xl"></i> تواصل معنا عبر واتساب
+        </a>
+      </div>
+
+      <div id="booking-form-wrapper" class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-8 space-y-6">
+          <!-- STEP 1 -->
+          <div class="glass-card rounded-2xl p-5 md:p-6">
+            <div class="flex items-center gap-3 mb-4">
+              <span class="w-8 h-8 rounded-lg bg-cyanx-500 text-white font-extrabold flex items-center justify-center text-sm">1</span>
+              <h2 class="text-lg md:text-xl font-extrabold">اختر مكان الغسيل</h2>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <button type="button" onclick="selectLocationType('station')" id="loc-btn-station"
+                class="loc-type-card p-4 rounded-2xl border-2 text-right transition flex items-start gap-4">
+                <div class="w-12 h-12 rounded-xl bg-cyanx-500/15 text-cyanx-500 flex items-center justify-center text-2xl shrink-0">
+                  <i class="fa-solid fa-warehouse"></i>
+                </div>
+                <div>
+                  <h3 class="font-extrabold text-base">غسيل في المغسلة</h3>
+                  <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">تشرفنا بسيارتك في مقر المغسلة بأحدث المعدات</p>
+                </div>
+              </button>
+
+              <button type="button" onclick="selectLocationType('mobile')" id="loc-btn-mobile"
+                class="loc-type-card p-4 rounded-2xl border-2 text-right transition flex items-start gap-4">
+                <div class="w-12 h-12 rounded-xl bg-amber-500/15 text-amber-500 flex items-center justify-center text-2xl shrink-0">
+                  <i class="fa-solid fa-truck-pickup"></i>
+                </div>
+                <div>
+                  <h3 class="font-extrabold text-base">غسلة مكاني (متنقل)</h3>
+                  <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">نوصلك لحد باب البيت أو الشغل ونغسل سيارتك في مكانها</p>
+                </div>
+              </button>
+            </div>
+
+            <div id="mobile-map-section" class="hidden mt-5 pt-5 border-t border-slate-200 dark:border-slate-700/70 space-y-4 fade-in">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h4 class="font-bold text-sm text-cyanx-500 flex items-center gap-2">
+                    <i class="fa-solid fa-location-dot"></i> حدد موقع السيارة على الخريطة
+                  </h4>
+                  <p class="text-xs text-slate-500 dark:text-slate-400">اسحب الدبوس أو اضغط على الخريطة أو استخدم زر تحديد موقعي</p>
+                </div>
+                <button type="button" onclick="detectUserGPS()" class="bg-cyanx-600 hover:bg-cyanx-500 text-white text-xs font-bold px-3.5 py-2 rounded-xl flex items-center gap-2 shadow transition">
+                  <i class="fa-solid fa-crosshairs"></i> تحديد موقعي الحالي (GPS)
+                </button>
+              </div>
+
+              <div id="booking-map" class="border border-slate-300 dark:border-slate-700 shadow-inner"></div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-bold mb-1 text-slate-600 dark:text-slate-300">العنوان التفصيلي / علامة مميزة *</label>
+                  <input type="text" id="cust-address" oninput="updateSummary()" placeholder="مثال: شارع التسعين، بجوار مسجد..."
+                    class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-navy-900 border border-slate-300 dark:border-slate-700 text-sm focus:outline-none focus:border-cyanx-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-bold mb-1 text-slate-600 dark:text-slate-300">إحداثيات الموقع (تلقائي)</label>
+                  <input type="text" id="cust-coords" readonly value="30.0444, 31.2357"
+                    class="w-full px-3.5 py-2.5 rounded-xl bg-slate-200/70 dark:bg-navy-950 border border-slate-300 dark:border-slate-800 text-xs font-mono text-slate-500" />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- STEP 2 -->
+          <div class="glass-card rounded-2xl p-5 md:p-6">
+            <div class="flex items-center justify-between gap-3 mb-4">
+              <div class="flex items-center gap-3">
+                <span class="w-8 h-8 rounded-lg bg-cyanx-500 text-white font-extrabold flex items-center justify-center text-sm">2</span>
+                <h2 class="text-lg md:text-xl font-extrabold">اختر نوع الغسلة والخدمات</h2>
+              </div>
+              <span class="text-xs text-slate-500 dark:text-slate-400">يمكنك اختيار خدمة أو أكثر</span>
+            </div>
+            <div id="customer-categories-container" class="space-y-5"></div>
+          </div>
+
+          <!-- STEP 3 -->
+          <div class="glass-card rounded-2xl p-5 md:p-6">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div class="flex items-center gap-3">
+                <span class="w-8 h-8 rounded-lg bg-amber-500 text-white font-extrabold flex items-center justify-center text-sm">3</span>
+                <div>
+                  <h2 class="text-lg font-extrabold">خدمات أخرى إضافية</h2>
+                  <p class="text-xs text-slate-500 dark:text-slate-400">مثل: تلميع فوانيس، إزالة خدوش، تلميع جنوط...</p>
+                </div>
+              </div>
+              <button type="button" onclick="toggleCustomServiceBox()" id="toggle-custom-btn"
+                class="px-4 py-2.5 rounded-xl font-bold text-sm bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/40 hover:bg-amber-500 hover:text-white transition flex items-center gap-2">
+                <i class="fa-solid fa-plus"></i> إضافة خدمات أخرى (سعر تقديري)
+              </button>
+            </div>
+
+            <div id="custom-service-box" class="hidden mt-4 pt-4 border-t border-slate-200 dark:border-slate-700/70 space-y-3 fade-in">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-xs font-bold text-slate-500">أمثلة سريعة:</span>
+                <button type="button" onclick="appendCustomPreset('تلميع فوانيس أمامية وخلفية')" class="text-xs px-3 py-1.5 rounded-lg bg-slate-200 dark:bg-navy-900 hover:bg-cyanx-500 hover:text-white transition font-semibold">+ تلميع فوانيس</button>
+                <button type="button" onclick="appendCustomPreset('إزالة خدوش سطحية')" class="text-xs px-3 py-1.5 rounded-lg bg-slate-200 dark:bg-navy-900 hover:bg-cyanx-500 hover:text-white transition font-semibold">+ إزالة خدوش</button>
+                <button type="button" onclick="appendCustomPreset('تلميع جنوط وإطارات')" class="text-xs px-3 py-1.5 rounded-lg bg-slate-200 dark:bg-navy-900 hover:bg-cyanx-500 hover:text-white transition font-semibold">+ تلميع جنوط</button>
+                <button type="button" onclick="appendCustomPreset('تنظيف حوض الموتور')" class="text-xs px-3 py-1.5 rounded-lg bg-slate-200 dark:bg-navy-900 hover:bg-cyanx-500 hover:text-white transition font-semibold">+ تنظيف موتور</button>
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold mb-1">اكتب تفاصيل الخدمة الإضافية المطلوبة:</label>
+                <textarea id="custom-service-text" rows="2" oninput="updateSummary()"
+                  placeholder="اكتب الخدمة التي تريدها بالتفصيل وسيقوم المدير بتحديد السعر المناسب..."
+                  class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-navy-900 border border-slate-300 dark:border-slate-700 text-sm focus:outline-none focus:border-amber-500"></textarea>
+              </div>
+
+              <div class="inline-flex items-center gap-2 text-xs font-bold px-3 py-1.5 rounded-lg bg-amber-500/15 text-amber-600 dark:text-amber-300 border border-amber-500/30">
+                <i class="fa-solid fa-circle-info"></i>
+                تكلفة تقديرية - يحددها المدير عند مراجعة الأوردر
+              </div>
+            </div>
+          </div>
+
+          <!-- STEP 4 -->
+          <div class="glass-card rounded-2xl p-5 md:p-6">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+              <div class="flex items-center gap-3">
+                <span class="w-8 h-8 rounded-lg bg-cyanx-500 text-white font-extrabold flex items-center justify-center text-sm">4</span>
+                <h2 class="text-lg md:text-xl font-extrabold">حدد اليوم والساعة المتاحة</h2>
+              </div>
+              <span id="interval-badge" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-cyanx-500/15 text-cyanx-500"></span>
+            </div>
+
+            <label class="block text-xs font-bold text-slate-500 dark:text-slate-400 mb-2">الأيام المتاحة:</label>
+            <div id="days-selector" class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-7 gap-2 mb-5"></div>
+
+            <label class="block text-xs font-bold text-slate-500 dark:text-slate-400 mb-2">المواعيد المتاحة في هذا اليوم:</label>
+            <div id="timeslots-selector" class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2.5"></div>
+          </div>
+
+          <!-- STEP 5 -->
+          <div class="glass-card rounded-2xl p-5 md:p-6">
+            <div class="flex items-center gap-3 mb-4">
+              <span class="w-8 h-8 rounded-lg bg-cyanx-500 text-white font-extrabold flex items-center justify-center text-sm">5</span>
+              <h2 class="text-lg md:text-xl font-extrabold">بيانات العميل</h2>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div>
+                <label class="block text-xs font-bold mb-1.5">اسم العميل *</label>
+                <input type="text" id="cust-name" oninput="updateSummary()" placeholder="الاسم بالكامل"
+                  class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-navy-900 border border-slate-300 dark:border-slate-700 text-sm focus:outline-none focus:border-cyanx-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold mb-1.5">رقم الهاتف / واتساب *</label>
+                <input type="tel" id="cust-phone" oninput="updateSummary()" placeholder="01xxxxxxxxx"
+                  class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-navy-900 border border-slate-300 dark:border-slate-700 text-sm focus:outline-none focus:border-cyanx-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold mb-1.5">نوع السيارة / اللون (اختياري)</label>
+                <input type="text" id="cust-car" oninput="updateSummary()" placeholder="مثال: كيا سبورتاج أسود"
+                  class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-navy-900 border border-slate-300 dark:border-slate-700 text-sm focus:outline-none focus:border-cyanx-500" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="lg:col-span-4">
+          <div class="glass-card rounded-2xl p-5 md:p-6 sticky top-24 border-2 border-cyanx-500/30">
+            <h3 class="text-lg font-extrabold mb-4 flex items-center gap-2 border-b border-slate-200 dark:border-slate-700 pb-3">
+              <i class="fa-solid fa-receipt text-cyanx-500"></i> ملخص الحجز والتكلفة
+            </h3>
+
+            <div class="space-y-3 text-sm">
+              <div class="flex justify-between">
+                <span class="text-slate-500 dark:text-slate-400">نوع الخدمة:</span>
+                <span id="sum-loc-type" class="font-bold text-cyanx-500">غسيل في المغسلة</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-slate-500 dark:text-slate-400">الموعد المختار:</span>
+                <span id="sum-datetime" class="font-bold">لم يتم التحديد</span>
+              </div>
+
+              <div class="pt-2 border-t border-slate-200 dark:border-slate-700/70">
+                <span class="text-xs font-bold text-slate-500 dark:text-slate-400 block mb-2">الخدمات المختارة:</span>
+                <div id="sum-services-list" class="space-y-1.5 text-xs">
+                  <p class="text-slate-400 italic">لم يتم اختيار أي خدمة بعد</p>
+                </div>
+              </div>
+
+              <div id="sum-custom-box" class="hidden pt-2 border-t border-slate-200 dark:border-slate-700/70">
+                <span class="text-xs font-bold text-amber-500 block mb-1">خدمات أخرى (تقديرية):</span>
+                <p id="sum-custom-text" class="text-xs bg-amber-500/10 p-2 rounded-lg text-amber-700 dark:text-amber-300"></p>
+              </div>
+
+              <div class="pt-3 border-t-2 border-dashed border-slate-300 dark:border-slate-700">
+                <div class="flex items-center justify-between">
+                  <span class="font-extrabold text-base">الإجمالي المبدئي:</span>
+                  <div class="text-left">
+                    <span id="sum-total-price" class="text-2xl font-black text-cyanx-500">0</span>
+                    <span id="sum-currency" class="text-xs font-bold mr-1">ج.م</span>
+                  </div>
+                </div>
+                <p id="sum-est-note" class="hidden text-[11px] text-amber-500 font-bold mt-1 text-left">
+                  + تكلفة الخدمات الإضافية التقديرية (يحددها المدير)
+                </p>
+              </div>
+            </div>
+
+            <button type="button" onclick="submitCustomerOrder()"
+              class="w-full mt-6 py-3.5 px-5 rounded-xl bg-gradient-to-l from-cyanx-500 to-blue-600 hover:from-cyanx-400 hover:to-blue-500 text-white font-extrabold text-base shadow-lg shadow-cyanx-500/30 transition transform active:scale-98 flex items-center justify-center gap-2">
+              <i class="fa-solid fa-check-circle"></i> تأكيد حجز الدور الآن
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PORTAL 2: DRIVER PORTAL -->
+    <section id="portal-driver" class="hidden fade-in">
+      <div id="driver-login-box" class="max-w-md mx-auto my-8 glass-card rounded-3xl p-6 md:p-8">
+        <div class="w-16 h-16 rounded-2xl bg-cyanx-500/15 text-cyanx-500 flex items-center justify-center mx-auto mb-4 text-3xl">
+          <i class="fa-solid fa-motorcycle"></i>
+        </div>
+        <h2 class="text-2xl font-extrabold text-center mb-1">تسجيل دخول الطيارين والفنيين</h2>
+        <p class="text-xs text-center text-slate-500 dark:text-slate-400 mb-6">اختر اسمك وأدخل كلمة المرور الخاصة بك لمتابعة أوردراتك</p>
+
+        <div class="space-y-4">
+          <div>
+            <label class="block text-xs font-bold mb-1.5">اختر اسم الطيار</label>
+            <select id="driver-login-select" class="w-full px-3.5 py-3 rounded-xl bg-slate-50 dark:bg-navy-900 border border-slate-300 dark:border-slate-700 text-sm font-bold"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold mb-1.5">كلمة المرور (الباسورد)</label>
+            <input type="password" id="driver-login-pass" placeholder="أدخل الباسورد..."
+              class="w-full px-3.5 py-3 rounded-xl bg-slate-50 dark:bg-navy-900 border border-slate-300 dark:border-slate-700 text-sm" />
+          </div>
+          <button onclick="loginDriver()" class="w-full py-3 rounded-xl bg-cyanx-600 hover:bg-cyanx-500 text-white font-extrabold transition shadow-lg">
+            دخول إلى الشيفت
+          </button>
+          
+        </div>
+      </div>
+
+      <div id="driver-workspace" class="hidden space-y-6">
+        <div class="glass-card rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
+          <div class="flex items-center gap-3">
+            <div class="w-12 h-12 rounded-xl bg-cyanx-500 text-white flex items-center justify-center text-xl font-bold">
+              <i class="fa-solid fa-user-gear"></i>
+            </div>
+            <div>
+              <h2 id="driver-welcome-name" class="text-xl font-extrabold">أهلاً كابتن</h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400">الأوردرات المسندة إليك في الشيفت الحالي</p>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-3">
+            <div class="px-4 py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-center">
+              <span class="block text-[11px] text-slate-400">منفذ بالشيفت</span>
+              <span id="driver-shift-count" class="font-black text-emerald-500 text-lg">0 أوردر</span>
+            </div>
+            <div class="px-4 py-2 rounded-xl bg-cyanx-500/15 border border-cyanx-500/30 text-center">
+              <span class="block text-[11px] text-slate-400">إجمالي التحصيل</span>
+              <span id="driver-shift-total" class="font-black text-cyanx-500 text-lg">0 ج.م</span>
+            </div>
+            <button onclick="logoutDriver()" class="px-4 py-2.5 rounded-xl bg-rose-500/15 text-rose-500 hover:bg-rose-500 hover:text-white font-bold text-xs transition">
+              <i class="fa-solid fa-right-from-bracket ml-1"></i> خروج
+            </button>
+          </div>
+        </div>
+
+        <div id="driver-orders-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+      </div>
+    </section>
+
+    <!-- PORTAL 3: ADMIN DASHBOARD -->
+    <section id="portal-admin" class="hidden fade-in">
+      <div id="admin-login-box" class="max-w-md mx-auto my-8 glass-card rounded-3xl p-6 md:p-8 text-center">
+        <div class="w-16 h-16 rounded-2xl bg-amber-500/15 text-amber-500 flex items-center justify-center mx-auto mb-4 text-3xl">
+          <i class="fa-solid fa-lock"></i>
+        </div>
+        <h2 class="text-2xl font-extrabold mb-1">لوحة تحكم المدير</h2>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mb-6">أدخل رمز المرور (PIN) للوصول لإعدادات البرنامج والأوردرات</p>
+        <input type="password" id="admin-pin-input" placeholder="••••" maxlength="8"
+          onkeydown="if(event.key==='Enter') verifyAdminPin()"
+          class="w-full text-center tracking-widest text-2xl font-black px-4 py-3 rounded-xl bg-slate-50 dark:bg-navy-900 border border-slate-300 dark:border-slate-700 mb-4" />
+        <button onclick="verifyAdminPin()" class="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-navy-950 font-extrabold transition shadow-lg">
+          دخول لوحة الإدارة
+        </button>
+        
+      </div>
+
+      <div id="admin-dashboard" class="hidden space-y-6">
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="glass-card rounded-2xl p-4">
+            <span class="text-xs text-slate-400">إجمالي الأوردرات</span>
+            <div id="stat-total-orders" class="text-2xl font-black text-cyanx-500 mt-1">0</div>
+          </div>
+          <div class="glass-card rounded-2xl p-4">
+            <span class="text-xs text-slate-400">قيد الانتظار / التنفيذ</span>
+            <div id="stat-active-orders" class="text-2xl font-black text-amber-500 mt-1">0</div>
+          </div>
+          <div class="glass-card rounded-2xl p-4">
+            <span class="text-xs text-slate-400">مكتملة</span>
+            <div id="stat-completed-orders" class="text-2xl font-black text-emerald-500 mt-1">0</div>
+          </div>
+          <div class="glass-card rounded-2xl p-4">
+            <span class="text-xs text-slate-400">إجمالي الإيرادات المكتملة</span>
+            <div id="stat-revenue" class="text-2xl font-black text-purple-400 mt-1">0 ج.م</div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap gap-2 bg-white dark:bg-navy-900 p-1.5 rounded-2xl border border-slate-200 dark:border-slate-800">
+          <button onclick="switchAdminTab('orders')" id="atab-orders" class="admin-tab-btn px-4 py-2.5 rounded-xl text-sm font-bold transition flex items-center gap-2">
+            <i class="fa-solid fa-list-check"></i> إدارة الأوردرات والتسعير
+          </button>
+          <button onclick="switchAdminTab('drivers')" id="atab-drivers" class="admin-tab-btn px-4 py-2.5 rounded-xl text-sm font-bold transition flex items-center gap-2">
+            <i class="fa-solid fa-users-gear"></i> الطيارين وتقفيل الشيفت
+          </button>
+          <button onclick="switchAdminTab('catalog')" id="atab-catalog" class="admin-tab-btn px-4 py-2.5 rounded-xl text-sm font-bold transition flex items-center gap-2">
+            <i class="fa-solid fa-layer-group"></i> الأقسام والأصناف
+          </button>
+          <button onclick="switchAdminTab('settings')" id="atab-settings" class="admin-tab-btn px-4 py-2.5 rounded-xl text-sm font-bold transition flex items-center gap-2">
+            <i class="fa-solid fa-sliders"></i> إعدادات الحجز والواتساب
+          </button>
+        </div>
+
+        <div id="admin-view-orders" class="space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap gap-2">
+              <button onclick="filterAdminOrders('all')" id="ord-filter-all" class="ord-filter-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-cyanx-500 text-white">الكل</button>
+              <button onclick="filterAdminOrders('pending')" id="ord-filter-pending" class="ord-filter-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-slate-200 dark:bg-navy-800">قيد الانتظار</button>
+              <button onclick="filterAdminOrders('in_progress')" id="ord-filter-in_progress" class="ord-filter-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-slate-200 dark:bg-navy-800">جاري التنفيذ</button>
+              <button onclick="filterAdminOrders('completed')" id="ord-filter-completed" class="ord-filter-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-slate-200 dark:bg-navy-800">مكتمل</button>
+              <button onclick="filterAdminOrders('cancelled')" id="ord-filter-cancelled" class="ord-filter-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-slate-200 dark:bg-navy-800">ملغي</button>
+            </div>
+          </div>
+          <div id="admin-orders-list" class="space-y-4"></div>
+        </div>
+
+        <div id="admin-view-drivers" class="hidden space-y-6">
+          <div class="glass-card rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4 border-r-4 border-amber-500">
+            <div>
+              <h3 class="font-extrabold text-lg flex items-center gap-2">
+                <i class="fa-solid fa-sack-dollar text-amber-500"></i> إدارة الشيفت اليومي وتقفيل حسابات الطيارين
+              </h3>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                متابعة تحصيل كل طيار وعدد أوردراته ومدة عمله الفعلية وتقفيل شيفت اليوم بشكل فردي أو جماعي
+              </p>
+            </div>
+            <div class="flex flex-wrap items-center gap-3">
+              <div class="px-4 py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-center">
+                <span class="block text-[11px] text-slate-400">إجمالي الشيفتات المفتوحة الآن</span>
+                <span id="all-open-shifts-cash" class="font-black text-emerald-500 text-lg">0 ج.م</span>
+              </div>
+              <button onclick="openCloseAllShiftsModal()"
+                class="px-4 py-3 rounded-xl bg-gradient-to-l from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-navy-950 font-extrabold text-xs transition flex items-center gap-2 shadow-lg">
+                <i class="fa-solid fa-vault"></i> تقفيل شيفت اليوم لجميع الطيارين
+              </button>
+            </div>
+          </div>
+
+          <div class="glass-card rounded-2xl p-5">
+            <h3 class="font-extrabold text-base mb-4 flex items-center gap-2">
+              <i class="fa-solid fa-user-plus text-cyanx-500"></i> إضافة طيار / فني جديد وتعيين باسورد
+            </h3>
+            <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+              <input type="text" id="new-driver-name" placeholder="اسم الطيار (مثال: كابتن كريم)"
+                class="px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-navy-900 border border-slate-300 dark:border-slate-700 text-sm" />
+              <input type="text" id="new-driver-phone" placeholder="رقم هاتف الطيار"
+                class="px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-navy-900 border border-slate-300 dark:border-slate-700 text-sm" />
+              <input type="text" id="new-driver-pass" placeholder="تعيين كلمة المرور (الباسورد)"
+                class="px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-navy-900 border border-slate-300 dark:border-slate-700 text-sm" />
+              <button onclick="addDriver()" class="py-2.5 px-4 rounded-xl bg-cyanx-600 hover:bg-cyanx-500 text-white font-bold text-sm transition">
+                <i class="fa-solid fa-plus ml-1"></i> حفظ الطيار
+              </button>
+            </div>
+          </div>
+
+          <div id="admin-drivers-grid" class="grid grid-cols-1 gap-5"></div>
+
+          <div class="glass-card rounded-2xl p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-700 pb-3">
+              <h3 class="font-extrabold text-base flex items-center gap-2">
+                <i class="fa-solid fa-clock-rotate-left text-amber-500"></i> سجل تقفيلات الشيفت اليومية السابقة
+              </h3>
+              <div class="flex flex-wrap items-center gap-2">
+                <select id="shift-log-driver-filter" onchange="renderShiftLogs()"
+                  class="px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-navy-900 border border-slate-300 dark:border-slate-700 text-xs font-bold">
+                  <option value="all">كل الطيارين</option>
+                </select>
+                <input type="date" id="shift-log-date-filter" onchange="renderShiftLogs()"
+                  class="px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-navy-900 border border-slate-300 dark:border-slate-700 text-xs font-bold" />
+                <button onclick="clearShiftLogFilters()" class="px-2.5 py-1.5 rounded-xl bg-slate-200 dark:bg-navy-800 text-xs font-bold hover:bg-cyanx-500 hover:text-white transition">
+                  الكل
+                </button>
+              </div>
+            </div>
+            <div id="shift-logs-container" class="space-y-2.5 text-xs"></div>
+          </div>
+        </div>
+
+        <div id="admin-view-catalog" class="hidden space-y-6">
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div class="glass-card rounded-2xl p-5">
+              <h3 class="font-extrabold text-base mb-3 flex items-center gap-2">
+                <i class="fa-solid fa-folder-plus text-cyanx-500"></i> إضافة قسم جديد للبرنامج
+              </h3>
+              <p class="text-xs text-slate-400 mb-3">يمكنك إضافة أقسام رئيسية جديدة (مثل: التلميع والحماية، غسيل الموتور، التعقيم) وستظهر للعميل فوراً.</p>
+              <div class="flex gap-2">
+                <input type="text" id="new-cat-name" placeholder="اسم القسم الجديد..."
+                  class="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-navy-900 border border-slate-300 dark:border-slate-700 text-sm" />
+                <button onclick="addCategory()" class="px-5 py-2.5 rounded-xl bg-cyanx-600 hover:bg-cyanx-500 text-white font-bold text-sm">
+                  إضافة قسم
+                </button>
+              </div>
+            </div>
+
+            <div class="glass-card rounded-2xl p-5">
+              <h3 class="font-extrabold text-base mb-3 flex items-center gap-2">
+                <i class="fa-solid fa-tag text-emerald-500"></i> إضافة صنف / خدمة داخل قسم
+              </h3>
+              <div class="space-y-3">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <select id="new-item-cat" class="px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-navy-900 border border-slate-300 dark:border-slate-700 text-sm font-bold"></select>
+                  <input type="text" id="new-item-name" placeholder="اسم الصنف (مثال: نانو سيراميك)"
+                    class="px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-navy-900 border border-slate-300 dark:border-slate-700 text-sm" />
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <input type="number" id="new-item-price" placeholder="السعر (ج.م)"
+                    class="px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-navy-900 border border-slate-300 dark:border-slate-700 text-sm" />
+                  <input type="text" id="new-item-subs" placeholder="أنواع فرعية اختياري (مثال: نوع 1، نوع 2)"
+                    class="px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-navy-900 border border-slate-300 dark:border-slate-700 text-sm" />
+                </div>
+                <button onclick="addServiceItem()" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm">
+                  <i class="fa-solid fa-plus ml-1"></i> إضافة الصنف للقسم
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div id="admin-catalog-list" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+        </div>
+
+        <div id="admin-view-settings" class="hidden max-w-2xl space-y-6">
+          <div class="glass-card rounded-2xl p-6 space-y-5">
+            <h3 class="font-extrabold text-lg border-b border-slate-200 dark:border-slate-700 pb-3">التحكم العام في البرنامج</h3>
+
+            <div class="flex items-center justify-between p-4 rounded-xl bg-slate-100 dark:bg-navy-900">
+              <div>
+                <h4 class="font-bold text-sm">حالة استقبال الحجوزات من العملاء</h4>
+                <p class="text-xs text-slate-500">يمكنك إيقاف الحجز مؤقتاً في أوقات الذروة أو الإجازات</p>
+              </div>
+              <button onclick="toggleBookingStatus()" id="admin-booking-toggle-btn"
+                class="px-4 py-2 rounded-xl font-extrabold text-xs transition"></button>
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold mb-1.5">رقم الواتساب المربوط بالبرنامج (بصيغة دولية بدون + مثل 201000000000)</label>
+              <div class="flex gap-2">
+                <input type="text" id="admin-whatsapp-input" dir="ltr"
+                  class="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-navy-900 border border-slate-300 dark:border-slate-700 text-sm font-mono" />
+                <button onclick="saveSystemSettings()" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm">
+                  حفظ الرقم
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold mb-1.5">الوقت الفاصل المتاح بين كل أوردر وآخر (بالدقائق)</label>
+              <div class="flex gap-2">
+                <select id="admin-interval-select" class="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-navy-900 border border-slate-300 dark:border-slate-700 text-sm font-bold">
+                  <option value="30">30 دقيقة (نصف ساعة)</option>
+                  <option value="45">45 دقيقة</option>
+                  <option value="60">60 دقيقة (ساعة كاملة)</option>
+                  <option value="90">90 دقيقة (ساعة ونصف)</option>
+                </select>
+                <button onclick="saveSystemSettings()" class="px-5 py-2.5 rounded-xl bg-cyanx-600 hover:bg-cyanx-500 text-white font-bold text-sm">
+                  تحديث المواعيد
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold mb-1.5">تغيير رمز مرور المدير (PIN)</label>
+              <div class="flex gap-2">
+                <input type="text" id="admin-new-pin" placeholder="الرمز الجديد (مثال: 1234)"
+                  class="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-navy-900 border border-slate-300 dark:border-slate-700 text-sm" />
+                <button onclick="updateAdminPin()" class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-navy-950 font-bold text-sm">
+                  تغيير الرمز
+                </button>
+              </div>
+            </div>
+
+            <div class="pt-4 border-t border-slate-200 dark:border-slate-700 flex items-center justify-between">
+              <span class="text-xs text-slate-400">إعادة ضبط البيانات التجريبية الافتراضية</span>
+              <button onclick="resetDemoData()" class="px-4 py-2 rounded-xl bg-rose-500/15 text-rose-500 hover:bg-rose-500 hover:text-white text-xs font-bold transition">
+                إعادة ضبط المصنع
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const BRAND_CFG = window.BRAND_CONFIG || {};
+    const STORAGE_KEY = 'smart_carwash_app_v1';
+
+    function getBrandName() {
+      return (BRAND_CFG.name || 'سبيد كلين للمغاسل الذكية').trim();
+    }
+
+    function getCurrency() {
+      return (BRAND_CFG.currency || 'ج.م').trim();
+    }
+
+    function applyBrandConfig() {
+      const cfg = window.BRAND_CONFIG;
+      if (!cfg) return;
+
+      const root = document.documentElement;
+      if (cfg.primaryColor) root.style.setProperty('--brand-primary', cfg.primaryColor);
+      if (cfg.darkBgColor) root.style.setProperty('--brand-dark', cfg.darkBgColor);
+
+      if (cfg.name) {
+        document.title = `${cfg.name} | حجز وإدارة`;
+        const nameEl = document.getElementById('brand-name');
+        if (nameEl) nameEl.textContent = cfg.name;
+        const trigger = document.getElementById('brand-secret-trigger');
+        if (trigger) trigger.title = cfg.name;
+      }
+
+      const taglineEl = document.getElementById('brand-tagline');
+      if (taglineEl && cfg.tagline) taglineEl.textContent = cfg.tagline;
+
+      const logoEl = document.getElementById('brand-logo-img');
+      const iconWrap = document.getElementById('brand-icon-wrap');
+      if (logoEl && cfg.logo) {
+        logoEl.onload = () => {
+          logoEl.classList.remove('hidden');
+          if (iconWrap) iconWrap.classList.add('hidden');
+        };
+        logoEl.onerror = () => {
+          logoEl.classList.add('hidden');
+          if (iconWrap) iconWrap.classList.remove('hidden');
+        };
+        logoEl.src = cfg.logo;
+      }
+
+      const currencyEl = document.getElementById('sum-currency');
+      if (currencyEl && cfg.currency) currencyEl.textContent = cfg.currency;
+
+      const pinHint = document.getElementById('admin-default-pin-hint');
+      if (pinHint && cfg.defaultAdminPin) pinHint.textContent = cfg.defaultAdminPin;
+    }
+
+    function getTodayISO(offsetDays = 0) {
+      const d = new Date();
+      d.setDate(d.getDate() + offsetDays);
+      return d.toISOString().split('T')[0];
+    }
+
+    const defaultState = {
+      settings: {
+        bookingOpen: true,
+        whatsappNumber: BRAND_CFG.whatsapp || '201012345678',
+        slotIntervalMinutes: 45,
+        adminPin: BRAND_CFG.defaultAdminPin || '1234'
+      },
+      categories: [
+        {
+          id: 'cat_1',
+          name: 'غسيل أساسي (بره وجوه / بره بس)',
+          items: [
+            { id: 'srv_1', name: 'بره وجوه كامل', price: 150, subOptions: [] },
+            { id: 'srv_2', name: 'بره بس (غسيل خارجي + فوم)', price: 90, subOptions: [] }
+          ]
+        },
+        {
+          id: 'cat_2',
+          name: 'منظف عام وتنظيف داخلي عميق',
+          items: [
+            {
+              id: 'srv_3',
+              name: 'منظف عام (اختر النوع المطلوب)',
+              price: 250,
+              subOptions: [
+                'تنظيف مقاعد قماش وإزالة بقع',
+                'تنظيف مقاعد جلد وترطيب',
+                'تنظيف سقف وأرضيات وشنطة',
+                'تعقيم داخلي شامل بالبخار'
+              ]
+            }
+          ]
+        }
+      ],
+      drivers: [
+        { id: 'drv_1', name: 'كابتن أحمد', phone: '01011112222', password: '1111' },
+        { id: 'drv_2', name: 'كابتن محمود', phone: '01033334444', password: '2222' }
+      ],
+      orders: [
+        {
+          id: 'ORD-1001',
+          createdAt: new Date().toISOString(),
+          customerName: 'محمد عبد الرحمن',
+          customerPhone: '01098765432',
+          carModel: 'هيونداي توسان فضي',
+          locationType: 'station',
+          address: 'في مقر المغسلة',
+          coords: null,
+          date: getTodayISO(0),
+          timeSlot: '11:30 ص',
+          selectedServices: [{ itemId: 'srv_1', name: 'بره وجوه كامل', subOption: '', price: 150 }],
+          hasCustomService: false,
+          customServiceText: '',
+          customServicePrice: 0,
+          baseTotal: 150,
+          grandTotal: 150,
+          status: 'pending',
+          driverId: 'drv_1',
+          shiftClosed: false
+        }
+      ],
+      shiftLogs: []
+    };
+
+    let appState = loadState();
+
+    let bookingDraft = {
+      locationType: 'station',
+      selectedItems: {},
+      customEnabled: false,
+      selectedDate: getTodayISO(0),
+      selectedTime: '',
+      lat: 30.0444,
+      lng: 31.2357
+    };
+
+    let adminAuthenticated = false;
+    let currentAdminTab = 'orders';
+    let currentOrderFilter = 'all';
+    let loggedInDriverId = null;
+    let mapInstance = null;
+    let mapMarker = null;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) {
+          const seeded = JSON.parse(JSON.stringify(defaultState));
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(seeded));
+          return seeded;
+        }
+        const parsed = JSON.parse(raw);
+        parsed.settings = {
+          ...defaultState.settings,
+          ...(parsed.settings || {})
+        };
+        return parsed;
+      } catch (e) {
+        return JSON.parse(JSON.stringify(defaultState));
+      }
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+      const colors = {
+        success: 'bg-emerald-600 text-white border-emerald-400',
+        error: 'bg-rose-600 text-white border-rose-400',
+        warning: 'bg-amber-500 text-navy-950 border-amber-300',
+        info: 'bg-cyanx-600 text-white border-cyanx-400'
+      };
+      const icons = {
+        success: 'fa-circle-check',
+        error: 'fa-circle-exclamation',
+        warning: 'fa-triangle-exclamation',
+        info: 'fa-circle-info'
+      };
+      const toast = document.createElement('div');
+      toast.className = `pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-2xl shadow-xl border text-xs font-bold fade-in ${colors[type] || colors.info}`;
+      toast.innerHTML = `<i class="fa-solid ${icons[type] || icons.info} text-base"></i><span class="flex-1">${message}</span>`;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(-6px)';
+        toast.style.transition = 'all 0.25s ease';
+        setTimeout(() => toast.remove(), 260);
+      }, 3400);
+    }
+
+    function openModal(htmlContent) {
+      const backdrop = document.getElementById('modal-backdrop');
+      const box = document.getElementById('modal-box');
+      if (!backdrop || !box) return;
+      box.innerHTML = htmlContent;
+      backdrop.classList.remove('hidden');
+      backdrop.classList.add('flex');
+    }
+
+    function closeModal() {
+      const backdrop = document.getElementById('modal-backdrop');
+      if (!backdrop) return;
+      backdrop.classList.add('hidden');
+      backdrop.classList.remove('flex');
+    }
+
+    function toggleTheme() {
+      const htmlEl = document.documentElement;
+      const isDark = htmlEl.classList.toggle('dark');
+      const icon = document.getElementById('theme-icon');
+      if (icon) icon.className = isDark ? 'fa-solid fa-sun' : 'fa-solid fa-moon';
+    }
+
+    function copyInvoiceText(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('تم نسخ النص إلى الحافظة بنجاح!', 'success');
+      } catch (err) {
+        showToast('تعذر النسخ التلقائي.', 'error');
+      }
+      document.body.removeChild(ta);
+    }
+
+    function formatSecondsToClock(totalSec) {
+      const sec = Math.max(0, Math.floor(Number(totalSec) || 0));
+      const h = String(Math.floor(sec / 3600)).padStart(2, '0');
+      const m = String(Math.floor((sec % 3600) / 60)).padStart(2, '0');
+      const s = String(sec % 60).padStart(2, '0');
+      return `${h}:${m}:${s}`;
+    }
+
+    function formatArabicDuration(totalSec) {
+      const sec = Math.max(0, Math.floor(Number(totalSec) || 0));
+      const h = Math.floor(sec / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      const s = sec % 60;
+      const parts = [];
+      if (h > 0) parts.push(`${h} ساعة`);
+      if (m > 0) parts.push(`${m} دقيقة`);
+      if (s > 0 || parts.length === 0) parts.push(`${s} ثانية`);
+      return parts.join(' و ');
+    }
+
+    function getLiveOrderElapsedSeconds(order) {
+      if (order.status === 'completed' && order.washDurationSeconds) return Number(order.washDurationSeconds);
+      if (order.status === 'in_progress' && order.arrivedAt) return Math.max(0, Math.floor((Date.now() - Number(order.arrivedAt)) / 1000));
+      return 0;
+    }
+
+    function startLiveTimersTicker() {
+      setInterval(() => {
+        document.querySelectorAll('[data-live-timer]').forEach(el => {
+          const startedAt = Number(el.getAttribute('data-live-timer'));
+          if (startedAt > 0) {
+            el.textContent = formatSecondsToClock(Math.max(0, Math.floor((Date.now() - startedAt) / 1000)));
+          }
+        });
+      }, 1000);
+    }
+
+    function getStatusLabel(status) {
+      const map = {
+        pending: 'قيد الانتظار',
+        in_progress: 'جاري التنفيذ (العداد يعمل)',
+        completed: 'مكتمل',
+        cancelled: 'ملغي'
+      };
+      return map[status] || status;
+    }
+
+    function getStatusBadgeClass(status) {
+      const map = {
+        pending: 'bg-amber-500/15 text-amber-500 border border-amber-500/30',
+        in_progress: 'bg-cyanx-500/15 text-cyanx-400 border border-cyanx-500/30',
+        completed: 'bg-emerald-500/15 text-emerald-500 border border-emerald-500/30',
+        cancelled: 'bg-rose-500/15 text-rose-500 border border-rose-500/30'
+      };
+      return map[status] || 'bg-slate-500/15 text-slate-400';
+    }
+
+    function initSecretBrandTrigger() {
+      const trigger = document.getElementById('brand-secret-trigger');
+      if (!trigger) return;
+      let tapCount = 0;
+      let tapResetTimer = null;
+      let pressHoldTimer = null;
+
+      trigger.addEventListener('click', () => {
+        tapCount++;
+        clearTimeout(tapResetTimer);
+        if (tapCount >= 5) {
+          tapCount = 0;
+          openStaffAccessModal();
+        } else {
+          tapResetTimer = setTimeout(() => { tapCount = 0; }, 1600);
+        }
+      });
+
+      const startHold = () => {
+        pressHoldTimer = setTimeout(() => {
+          tapCount = 0;
+          openStaffAccessModal();
+        }, 1800);
+      };
+      const cancelHold = () => clearTimeout(pressHoldTimer);
+
+      trigger.addEventListener('mousedown', startHold);
+      trigger.addEventListener('mouseup', cancelHold);
+      trigger.addEventListener('mouseleave', cancelHold);
+      trigger.addEventListener('touchstart', startHold, { passive: true });
+      trigger.addEventListener('touchend', cancelHold);
+    }
+
+    function openStaffAccessModal() {
+      openModal(`
+        <div class="space-y-5 text-center">
+          <div class="w-16 h-16 rounded-2xl bg-cyanx-500/15 text-cyanx-500 flex items-center justify-center mx-auto text-3xl">
+            <i class="fa-solid fa-shield-halved"></i>
+          </div>
+          <div>
+            <h3 class="text-xl font-extrabold">بوابة فريق العمل والإدارة</h3>
+            <p class="text-xs text-slate-400 mt-1">اختر القسم المطلوب للدخول (مخفي عن العملاء)</p>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <button onclick="closeModal(); switchPortal('driver');"
+              class="p-4 rounded-2xl bg-cyanx-500/15 hover:bg-cyanx-500 hover:text-white border border-cyanx-500/30 transition flex flex-col items-center gap-2 font-extrabold text-sm">
+              <i class="fa-solid fa-motorcycle text-2xl"></i>
+              <span>دخول الطيارين والفنيين</span>
+            </button>
+            <button onclick="closeModal(); switchPortal('admin');"
+              class="p-4 rounded-2xl bg-amber-500/15 hover:bg-amber-500 hover:text-navy-950 border border-amber-500/30 transition flex flex-col items-center gap-2 font-extrabold text-sm">
+              <i class="fa-solid fa-user-tie text-2xl"></i>
+              <span>لوحة تحكم المدير</span>
+            </button>
+          </div>
+          <button onclick="closeModal()" class="text-xs text-slate-400 hover:text-slate-200 underline">إغلاق</button>
+        </div>
+      `);
+    }
+
+    function switchPortal(portalName) {
+      ['customer', 'driver', 'admin'].forEach(p => {
+        const el = document.getElementById(`portal-${p}`);
+        if (el) el.classList.add('hidden');
+      });
+      const target = document.getElementById(`portal-${portalName}`);
+      if (target) target.classList.remove('hidden');
+
+      const exitBtn = document.getElementById('exit-staff-btn');
+      if (exitBtn) exitBtn.classList.toggle('hidden', portalName === 'customer');
+
+      if (portalName === 'customer') renderCustomerPortal();
+      if (portalName === 'driver') renderDriverPortal();
+      if (portalName === 'admin') renderAdminPortal();
+    }
+
+    function renderCustomerPortal() {
+      const banner = document.getElementById('booking-status-banner');
+      const closedCard = document.getElementById('booking-closed-card');
+      const formWrapper = document.getElementById('booking-form-wrapper');
+      const waLink = `https://wa.me/${appState.settings.whatsappNumber}`;
+
+      if (!appState.settings.bookingOpen) {
+        banner.className = 'mb-6 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 border bg-rose-500/10 border-rose-500/30 text-rose-400';
+        banner.innerHTML = `<span class="font-bold text-sm"><i class="fa-solid fa-circle-xmark ml-2"></i>الحجز متوقف مؤقتاً من قبل الإدارة</span>`;
+        closedCard.classList.remove('hidden');
+        formWrapper.classList.add('hidden');
+        document.getElementById('closed-whatsapp-link').href = waLink;
+        return;
+      }
+
+      closedCard.classList.add('hidden');
+      formWrapper.classList.remove('hidden');
+      banner.className = 'mb-6 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 border bg-emerald-500/10 border-emerald-500/30';
+      banner.innerHTML = `
+        <div class="flex items-center gap-2 text-emerald-500 font-bold text-sm">
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-ping"></span>
+          <span>الحجز متاح الآن! احجز دورك في ثوانٍ معدودة</span>
+        </div>
+        <a href="${waLink}" target="_blank" class="text-xs font-extrabold px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white flex items-center gap-1.5 transition">
+          <i class="fa-brands fa-whatsapp text-base"></i> تواصل واتساب مباشر
+        </a>
+      `;
+
+      selectLocationType(bookingDraft.locationType, false);
+      renderCustomerCategories();
+      renderDaysAndSlots();
+      updateSummary();
+    }
+
+    function selectLocationType(type, triggerUpdate = true) {
+      bookingDraft.locationType = type;
+      const stationBtn = document.getElementById('loc-btn-station');
+      const mobileBtn = document.getElementById('loc-btn-mobile');
+      const mapSection = document.getElementById('mobile-map-section');
+      const activeClass = 'border-cyanx-500 bg-cyanx-500/10 shadow-md';
+      const inactiveClass = 'border-slate-200 dark:border-slate-700 hover:border-cyanx-500/50';
+
+      if (type === 'station') {
+        stationBtn.className = `loc-type-card p-4 rounded-2xl border-2 text-right transition flex items-start gap-4 ${activeClass}`;
+        mobileBtn.className = `loc-type-card p-4 rounded-2xl border-2 text-right transition flex items-start gap-4 ${inactiveClass}`;
+        mapSection.classList.add('hidden');
+      } else {
+        mobileBtn.className = `loc-type-card p-4 rounded-2xl border-2 text-right transition flex items-start gap-4 ${activeClass}`;
+        stationBtn.className = `loc-type-card p-4 rounded-2xl border-2 text-right transition flex items-start gap-4 ${inactiveClass}`;
+        mapSection.classList.remove('hidden');
+        setTimeout(initBookingMap, 120);
+      }
+      if (triggerUpdate) updateSummary();
+    }
+
+    function initBookingMap() {
+      const mapEl = document.getElementById('booking-map');
+      if (!mapEl || typeof L === 'undefined') return;
+      if (!mapInstance) {
+        mapInstance = L.map('booking-map').setView([bookingDraft.lat, bookingDraft.lng], 14);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap' }).addTo(mapInstance);
+        mapMarker = L.marker([bookingDraft.lat, bookingDraft.lng], { draggable: true }).addTo(mapInstance);
+        mapMarker.on('dragend', () => {
+          const pos = mapMarker.getLatLng();
+          updateMapCoords(pos.lat, pos.lng);
+        });
+        mapInstance.on('click', (e) => {
+          mapMarker.setLatLng(e.latlng);
+          updateMapCoords(e.latlng.lat, e.latlng.lng);
+        });
+      } else {
+        mapInstance.invalidateSize();
+      }
+    }
+
+    function updateMapCoords(lat, lng) {
+      bookingDraft.lat = Number(lat.toFixed(5));
+      bookingDraft.lng = Number(lng.toFixed(5));
+      const coordsInput = document.getElementById('cust-coords');
+      if (coordsInput) coordsInput.value = `${bookingDraft.lat}, ${bookingDraft.lng}`;
+    }
+
+    function detectUserGPS() {
+      if (!navigator.geolocation) {
+        showToast('المتصفح لا يدعم تحديد الموقع التلقائي.', 'error');
+        return;
+      }
+      showToast('جاري تحديد موقعك الحالي...', 'info');
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const { latitude, longitude } = pos.coords;
+          updateMapCoords(latitude, longitude);
+          if (mapInstance && mapMarker) {
+            mapInstance.setView([latitude, longitude], 16);
+            mapMarker.setLatLng([latitude, longitude]);
+          }
+          showToast('تم تحديد موقع السيارة بنجاح!', 'success');
+        },
+        () => showToast('تعذر الوصول للموقع. يمكنك سحب الدبوس يدوياً على الخريطة.', 'warning')
+      );
+    }
+
+    function renderCustomerCategories() {
+      const currency = getCurrency();
+      const container = document.getElementById('customer-categories-container');
+      container.innerHTML = appState.categories.map(cat => `
+        <div class="space-y-2.5">
+          <h3 class="font-extrabold text-sm text-cyanx-500 flex items-center gap-2">
+            <i class="fa-solid fa-sparkles text-xs"></i> ${cat.name}
+          </h3>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            ${cat.items.map(item => {
+              const selected = bookingDraft.selectedItems[item.id];
+              const hasSubs = item.subOptions && item.subOptions.length > 0;
+              return `
+                <div class="p-3.5 rounded-2xl border-2 transition ${selected ? 'border-cyanx-500 bg-cyanx-500/10' : 'border-slate-200 dark:border-slate-700/80 bg-slate-50/50 dark:bg-navy-900/60'}">
+                  <div onclick="toggleServiceSelection('${cat.id}', '${item.id}')" class="cursor-pointer flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2.5">
+                      <span class="w-5 h-5 rounded-md border flex items-center justify-center text-xs ${selected ? 'bg-cyanx-500 border-cyanx-500 text-white' : 'border-slate-400'}">
+                        ${selected ? '<i class="fa-solid fa-check"></i>' : ''}
+                      </span>
+                      <span class="font-bold text-sm">${item.name}</span>
+                    </div>
+                    <span class="font-black text-sm text-emerald-500 shrink-0">${item.price} ${currency}</span>
+                  </div>
+                  ${hasSubs ? `
+                    <div class="mt-2.5 pt-2 border-t border-slate-200 dark:border-slate-700/60">
+                      <label class="block text-[11px] text-slate-400 mb-1">اختر النوع المطلوب:</label>
+                      <select onchange="changeServiceSubOption('${cat.id}', '${item.id}', this.value)"
+                        class="w-full px-2.5 py-1.5 rounded-xl bg-white dark:bg-navy-950 border border-slate-300 dark:border-slate-700 text-xs font-bold">
+                        ${item.subOptions.map(opt => `
+                          <option value="${opt}" ${selected && selected.subOption === opt ? 'selected' : ''}>${opt}</option>
+                        `).join('')}
+                      </select>
+                    </div>
+                  ` : ''}
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function toggleServiceSelection(catId, itemId) {
+      if (bookingDraft.selectedItems[itemId]) {
+        delete bookingDraft.selectedItems[itemId];
+      } else {
+        const cat = appState.categories.find(c => c.id === catId);
+        const item = cat?.items.find(i => i.id === itemId);
+        if (!item) return;
+        bookingDraft.selectedItems[itemId] = {
+          itemId: item.id,
+          name: item.name,
+          price: Number(item.price),
+          subOption: (item.subOptions && item.subOptions.length > 0) ? item.subOptions[0] : ''
+        };
+      }
+      renderCustomerCategories();
+      updateSummary();
+    }
+
+    function changeServiceSubOption(catId, itemId, subVal) {
+      if (!bookingDraft.selectedItems[itemId]) toggleServiceSelection(catId, itemId);
+      if (bookingDraft.selectedItems[itemId]) {
+        bookingDraft.selectedItems[itemId].subOption = subVal;
+        updateSummary();
+      }
+    }
+
+    function toggleCustomServiceBox() {
+      bookingDraft.customEnabled = !bookingDraft.customEnabled;
+      const box = document.getElementById('custom-service-box');
+      const btn = document.getElementById('toggle-custom-btn');
+      if (bookingDraft.customEnabled) {
+        box.classList.remove('hidden');
+        btn.innerHTML = `<i class="fa-solid fa-minus"></i> إلغاء الخدمات الإضافية`;
+      } else {
+        box.classList.add('hidden');
+        btn.innerHTML = `<i class="fa-solid fa-plus"></i> إضافة خدمات أخرى (سعر تقديري)`;
+      }
+      updateSummary();
+    }
+
+    function appendCustomPreset(text) {
+      const area = document.getElementById('custom-service-text');
+      if (!area) return;
+      area.value = area.value.trim() ? `${area.value.trim()} + ${text}` : text;
+      updateSummary();
+    }
+
+   function generateDailyTimeSlots(intervalMins) {
+  const slots = [];
+  let currentMins = 10 * 60; // 10:00 ص
+  const endMins = 24 * 60;   // 12:00 منتصف الليل (أضفنا ساعتين بعد 10:00 م)
+  while (currentMins <= endMins) {
+    const h24 = Math.floor(currentMins / 60) % 24;
+    const mins = String(currentMins % 60).padStart(2, '0');
+    const period = h24 >= 12 ? 'م' : 'ص';
+    const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+    slots.push(`${String(h12).padStart(2, '0')}:${mins} ${period}`);
+    currentMins += intervalMins;
+  }
+  return slots;
+}
+
+    function renderDaysAndSlots() {
+      const interval = Number(appState.settings.slotIntervalMinutes) || 45;
+      document.getElementById('interval-badge').textContent = `الفاصل بين الأوردرات: ${interval} دقيقة`;
+
+      const daysContainer = document.getElementById('days-selector');
+      const dayButtons = [];
+      for (let i = 0; i < 7; i++) {
+        const iso = getTodayISO(i);
+        const d = new Date();
+        d.setDate(d.getDate() + i);
+        const dayName = i === 0 ? 'اليوم' : i === 1 ? 'غداً' : d.toLocaleDateString('ar-EG', { weekday: 'short' });
+        const dateLabel = d.toLocaleDateString('ar-EG', { day: 'numeric', month: 'short' });
+        const isSelected = bookingDraft.selectedDate === iso;
+        dayButtons.push(`
+          <button type="button" onclick="selectBookingDay('${iso}')"
+            class="p-2.5 rounded-xl border text-center transition ${isSelected ? 'bg-cyanx-500 text-white border-cyanx-500 font-extrabold shadow' : 'bg-slate-50 dark:bg-navy-900 border-slate-200 dark:border-slate-700 hover:border-cyanx-500'}">
+            <span class="block text-xs">${dayName}</span>
+            <span class="block text-[11px] opacity-80 mt-0.5">${dateLabel}</span>
+          </button>
+        `);
+      }
+      daysContainer.innerHTML = dayButtons.join('');
+
+      const bookedSlots = appState.orders
+        .filter(o => o.date === bookingDraft.selectedDate && o.status !== 'cancelled')
+        .map(o => o.timeSlot);
+
+      const allSlots = generateDailyTimeSlots(interval);
+      const slotsContainer = document.getElementById('timeslots-selector');
+      slotsContainer.innerHTML = allSlots.map(slot => {
+        const isBooked = bookedSlots.includes(slot);
+        const isSelected = bookingDraft.selectedTime === slot && !isBooked;
+        if (isBooked) {
+          return `<button type="button" disabled class="py-2.5 px-2 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400/70 text-xs font-bold line-through cursor-not-allowed">${slot} (محجوز)</button>`;
+        }
+        return `
+          <button type="button" onclick="selectBookingSlot('${slot}')"
+            class="py-2.5 px-2 rounded-xl border text-xs font-bold transition ${isSelected ? 'bg-emerald-600 text-white border-emerald-500 shadow' : 'bg-slate-50 dark:bg-navy-900 border-slate-200 dark:border-slate-700 hover:border-cyanx-500'}">
+            ${slot}
+          </button>
+        `;
+      }).join('');
+    }
+
+    function selectBookingDay(iso) {
+      bookingDraft.selectedDate = iso;
+      bookingDraft.selectedTime = '';
+      renderDaysAndSlots();
+      updateSummary();
+    }
+
+    function selectBookingSlot(slot) {
+      bookingDraft.selectedTime = slot;
+      renderDaysAndSlots();
+      updateSummary();
+    }
+
+    function updateSummary() {
+      const currency = getCurrency();
+      document.getElementById('sum-loc-type').textContent =
+        bookingDraft.locationType === 'station' ? 'غسيل في المغسلة' : 'غسلة مكاني (متنقل)';
+      document.getElementById('sum-datetime').textContent =
+        bookingDraft.selectedTime ? `${bookingDraft.selectedDate} • ${bookingDraft.selectedTime}` : 'لم يتم التحديد';
+
+      const selectedArr = Object.values(bookingDraft.selectedItems);
+      const listEl = document.getElementById('sum-services-list');
+      let baseTotal = 0;
+
+      if (selectedArr.length === 0) {
+        listEl.innerHTML = `<p class="text-slate-400 italic">لم يتم اختيار أي خدمة بعد</p>`;
+      } else {
+        listEl.innerHTML = selectedArr.map(s => {
+          baseTotal += Number(s.price);
+          return `
+            <div class="flex items-center justify-between bg-slate-100 dark:bg-navy-900/80 px-2.5 py-1.5 rounded-lg">
+              <span>${s.name}${s.subOption ? ` <span class="text-cyanx-400">(${s.subOption})</span>` : ''}</span>
+              <span class="font-bold text-emerald-500">${s.price} ${currency}</span>
+            </div>
+          `;
+        }).join('');
+      }
+
+      const customText = (document.getElementById('custom-service-text')?.value || '').trim();
+      const hasCustom = bookingDraft.customEnabled && customText.length > 0;
+      const customBox = document.getElementById('sum-custom-box');
+      const estNote = document.getElementById('sum-est-note');
+
+      if (hasCustom) {
+        customBox.classList.remove('hidden');
+        document.getElementById('sum-custom-text').textContent = customText;
+        estNote.classList.remove('hidden');
+      } else {
+        customBox.classList.add('hidden');
+        estNote.classList.add('hidden');
+      }
+
+      document.getElementById('sum-total-price').textContent = baseTotal;
+      document.getElementById('sum-currency').textContent = currency;
+    }
+
+    function submitCustomerOrder() {
+      const name = document.getElementById('cust-name').value.trim();
+      const phone = document.getElementById('cust-phone').value.trim();
+      const car = document.getElementById('cust-car').value.trim();
+      const address = document.getElementById('cust-address')?.value.trim() || '';
+      const customText = (document.getElementById('custom-service-text')?.value || '').trim();
+      const selectedArr = Object.values(bookingDraft.selectedItems);
+      const hasCustom = bookingDraft.customEnabled && customText.length > 0;
+
+      if (selectedArr.length === 0 && !hasCustom) return showToast('يرجى اختيار نوع الغسلة أو كتابة خدمة إضافية أولاً.', 'error');
+      if (!bookingDraft.selectedTime) return showToast('يرجى تحديد الساعة المتاحة للحجز.', 'error');
+      if (!name || !phone) return showToast('يرجى إدخال اسم العميل ورقم الهاتف.', 'error');
+      if (bookingDraft.locationType === 'mobile' && !address) return showToast('يرجى كتابة العنوان التفصيلي لمكان السيارة.', 'error');
+
+      const baseTotal = selectedArr.reduce((s, x) => s + Number(x.price), 0);
+      const orderId = 'ORD-' + (Date.now().toString(36) + Math.random().toString(36).slice(2, 5)).toUpperCase();
+      const brandName = getBrandName();
+      const currency = getCurrency();
+
+      const newOrder = {
+        id: orderId,
+        createdAt: new Date().toISOString(),
+        customerName: name,
+        customerPhone: phone,
+        carModel: car || 'غير محدد',
+        locationType: bookingDraft.locationType,
+        address: bookingDraft.locationType === 'station' ? 'في مقر المغسلة' : address,
+        coords: bookingDraft.locationType === 'mobile' ? `${bookingDraft.lat}, ${bookingDraft.lng}` : null,
+        date: bookingDraft.selectedDate,
+        timeSlot: bookingDraft.selectedTime,
+        selectedServices: selectedArr,
+        hasCustomService: hasCustom,
+        customServiceText: hasCustom ? customText : '',
+        customServicePrice: 0,
+        baseTotal,
+        grandTotal: baseTotal,
+        status: 'pending',
+        driverId: appState.drivers[0]?.id || '',
+        shiftClosed: false
+      };
+
+      appState.orders.unshift(newOrder);
+      saveState();
+
+      bookingDraft.selectedItems = {};
+      bookingDraft.selectedTime = '';
+      bookingDraft.customEnabled = false;
+      document.getElementById('cust-name').value = '';
+      document.getElementById('cust-phone').value = '';
+      document.getElementById('cust-car').value = '';
+      if (document.getElementById('custom-service-text')) document.getElementById('custom-service-text').value = '';
+      document.getElementById('custom-service-box').classList.add('hidden');
+      renderCustomerPortal();
+
+      const waMsg = `حجز جديد في *${brandName}* 🚗✨
+رقم الأوردر: ${orderId}
+الاسم: ${name}
+الموبايل: ${phone}
+المكان: ${newOrder.locationType === 'station' ? 'في المغسلة' : 'غسلة مكاني - ' + newOrder.address}
+الموعد: ${newOrder.date} الساعة ${newOrder.timeSlot}
+الإجمالي المبدئي: ${baseTotal} ${currency}${hasCustom ? ' + خدمات إضافية تقديرية' : ''}`;
+      const waUrl = `https://wa.me/${appState.settings.whatsappNumber}?text=${encodeURIComponent(waMsg)}`;
+
+      openModal(`
+        <div class="text-center space-y-4">
+          <div class="w-16 h-16 rounded-full bg-emerald-500/20 text-emerald-500 flex items-center justify-center mx-auto text-4xl">
+            <i class="fa-solid fa-circle-check"></i>
+          </div>
+          <h3 class="text-xl font-extrabold">تم تأكيد حجز دورك بنجاح!</h3>
+          <p class="text-xs text-slate-400">رقم الأوردر الخاص بك: <strong class="text-cyanx-400 text-sm">${orderId}</strong></p>
+          <div class="p-3.5 rounded-xl bg-slate-100 dark:bg-navy-900 text-right text-xs space-y-1">
+            <div><strong>الموعد:</strong> ${newOrder.date} (${newOrder.timeSlot})</div>
+            <div><strong>المكان:</strong> ${newOrder.address}</div>
+            <div><strong>الإجمالي المبدئي:</strong> ${baseTotal} ${currency}</div>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <a href="${waUrl}" target="_blank" class="flex-1 py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center justify-center gap-2">
+              <i class="fa-brands fa-whatsapp text-base"></i> تأكيد الحجز على واتساب المغسلة
+            </a>
+            <button onclick="closeModal()" class="py-3 px-4 rounded-xl bg-slate-200 dark:bg-navy-700 font-bold text-xs">تم</button>
+          </div>
+        </div>
+      `);
+    }
+
+    function renderDriverPortal() {
+      const currency = getCurrency();
+      const loginBox = document.getElementById('driver-login-box');
+      const workspace = document.getElementById('driver-workspace');
+      const select = document.getElementById('driver-login-select');
+      select.innerHTML = appState.drivers.map(d => `<option value="${d.id}">${d.name}</option>`).join('');
+
+      if (!loggedInDriverId) {
+        loginBox.classList.remove('hidden');
+        workspace.classList.add('hidden');
+        return;
+      }
+      const driver = appState.drivers.find(d => d.id === loggedInDriverId);
+      if (!driver) {
+        loggedInDriverId = null;
+        return renderDriverPortal();
+      }
+      loginBox.classList.add('hidden');
+      workspace.classList.remove('hidden');
+      document.getElementById('driver-welcome-name').textContent = `أهلاً ${driver.name}`;
+
+      const myOrders = appState.orders.filter(o => o.driverId === driver.id && !o.shiftClosed && o.status !== 'cancelled');
+      const completed = myOrders.filter(o => o.status === 'completed');
+      const shiftTotal = completed.reduce((s, o) => s + Number(o.grandTotal), 0);
+
+      document.getElementById('driver-shift-count').textContent = `${completed.length} أوردر`;
+      document.getElementById('driver-shift-total').textContent = `${shiftTotal} ${currency}`;
+
+      const grid = document.getElementById('driver-orders-grid');
+      if (!myOrders.length) {
+        grid.innerHTML = `<div class="col-span-full glass-card rounded-2xl p-8 text-center text-slate-400 font-bold">لا توجد أوردرات مسندة إليك حالياً في هذا الشيفت.</div>`;
+        return;
+      }
+
+      grid.innerHTML = myOrders.map(ord => {
+        const isRunning = ord.status === 'in_progress' && ord.arrivedAt;
+        const elapsed = getLiveOrderElapsedSeconds(ord);
+        return `
+          <div class="glass-card rounded-2xl p-5 space-y-3 border border-slate-200 dark:border-slate-700/80">
+            <div class="flex items-center justify-between">
+              <span class="font-black text-cyanx-500 text-base">${ord.id}</span>
+              <span class="text-xs font-bold px-2.5 py-1 rounded-lg ${getStatusBadgeClass(ord.status)}">${getStatusLabel(ord.status)}</span>
+            </div>
+            <div class="text-xs space-y-1">
+              <div><strong>العميل:</strong> ${ord.customerName} (<a href="tel:${ord.customerPhone}" class="text-cyanx-400 underline">${ord.customerPhone}</a>)</div>
+              <div><strong>السيارة:</strong> ${ord.carModel}</div>
+              <div><strong>الموعد:</strong> ${ord.date} • ${ord.timeSlot}</div>
+              <div><strong>المكان:</strong> ${ord.address} ${ord.coords ? `<a href="https://maps.google.com/?q=${ord.coords}" target="_blank" class="text-amber-400 underline mr-1">(فتح الخريطة)</a>` : ''}</div>
+              <div><strong>الخدمات:</strong> ${ord.selectedServices.map(s => s.name + (s.subOption ? ` (${s.subOption})` : '')).join(' + ')}</div>
+              ${ord.hasCustomService ? `<div class="text-amber-400"><strong>خدمات إضافية:</strong> ${ord.customServiceText} (${ord.customServicePrice} ${currency})</div>` : ''}
+            </div>
+            <div class="p-3 rounded-xl bg-slate-100 dark:bg-navy-900 flex items-center justify-between">
+              <span class="text-xs font-bold text-slate-400"><i class="fa-solid fa-stopwatch text-cyanx-500 ml-1"></i> عداد وقت الغسلة:</span>
+              <span ${isRunning ? `data-live-timer="${ord.arrivedAt}"` : ''} class="font-mono font-black text-lg ${isRunning ? 'text-amber-400' : 'text-emerald-500'}">${formatSecondsToClock(elapsed)}</span>
+            </div>
+            <div class="flex items-center justify-between pt-2 border-t border-slate-200 dark:border-slate-800">
+              <span class="font-black text-base text-emerald-500">${ord.grandTotal} ${currency}</span>
+              <div class="flex gap-2">
+                ${ord.status === 'pending' ? `<button onclick="startOrderTimer('${ord.id}')" class="px-4 py-2 rounded-xl bg-cyanx-600 hover:bg-cyanx-500 text-white font-bold text-xs flex items-center gap-1.5 shadow"><i class="fa-solid fa-play"></i> وصلت للموقع (بدء العداد)</button>` : ''}
+                ${ord.status === 'in_progress' ? `<button onclick="completeOrderAndStopTimer('${ord.id}')" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-1.5 shadow"><i class="fa-solid fa-stop"></i> إنهاء الغسلة وإيقاف العداد</button>` : ''}
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function loginDriver() {
+      const driverId = document.getElementById('driver-login-select').value;
+      const pass = document.getElementById('driver-login-pass').value.trim();
+      const drv = appState.drivers.find(d => d.id === driverId);
+      if (!drv || drv.password !== pass) return showToast('كلمة المرور غير صحيحة!', 'error');
+      loggedInDriverId = drv.id;
+      document.getElementById('driver-login-pass').value = '';
+      showToast(`تم تسجيل الدخول بنجاح، أهلاً ${drv.name}`, 'success');
+      renderDriverPortal();
+    }
+
+    function logoutDriver() {
+      loggedInDriverId = null;
+      renderDriverPortal();
+    }
+
+    function startOrderTimer(orderId) {
+      const ord = appState.orders.find(o => o.id === orderId);
+      if (!ord) return;
+      ord.status = 'in_progress';
+      ord.arrivedAt = Date.now();
+      saveState();
+      showToast('تم بدء العداد الزمني للغسلة!', 'info');
+      if (loggedInDriverId) renderDriverPortal();
+      if (adminAuthenticated) renderAdminPortal();
+    }
+
+    function completeOrderAndStopTimer(orderId, sendWhatsApp = false) {
+      const ord = appState.orders.find(o => o.id === orderId);
+      if (!ord) return;
+      ord.washDurationSeconds = ord.arrivedAt
+        ? Math.max(1, Math.floor((Date.now() - Number(ord.arrivedAt)) / 1000))
+        : (ord.washDurationSeconds || 0);
+      ord.status = 'completed';
+      saveState();
+      showToast('تم إنهاء الغسلة وإيقاف العداد بنجاح!', 'success');
+      if (loggedInDriverId) renderDriverPortal();
+      if (adminAuthenticated) renderAdminPortal();
+      if (sendWhatsApp) sendOrderInvoiceWhatsApp(ord);
+    }
+
+    function sendOrderInvoiceWhatsApp(ord) {
+      const brandName = getBrandName();
+      const currency = getCurrency();
+      const servicesText = ord.selectedServices.map(s => `• ${s.name}${s.subOption ? ` (${s.subOption})` : ''}: ${s.price} ${currency}`).join('\n');
+      const durationLine = ord.washDurationSeconds ? `\nمدة تنفيذ الغسلة: ${formatArabicDuration(ord.washDurationSeconds)}` : '';
+      const customLine = ord.hasCustomService ? `\n• خدمات إضافية (${ord.customServiceText}): ${ord.customServicePrice} ${currency}` : '';
+
+      const invoice = `شكراً لتعاملك مع *${brandName}* 🚗✨
+تم الانتهاء من غسيل سيارتك بنجاح!
+رقم الأوردر: ${ord.id}
+العميل: ${ord.customerName}
+السيارة: ${ord.carModel}${durationLine}
+
+*تفاصيل الفاتورة:*
+${servicesText}${customLine}
+
+*الإجمالي النهائي: ${ord.grandTotal} ${currency}*
+نتشرف بخدمتكم دائماً!`;
+
+      let phone = (ord.customerPhone || '').replace(/\D/g, '');
+      if (phone.startsWith('01') && phone.length === 11) phone = '2' + phone;
+      window.open(`https://wa.me/${phone || appState.settings.whatsappNumber}?text=${encodeURIComponent(invoice)}`, '_blank');
+    }
+
+    function verifyAdminPin() {
+      const pin = document.getElementById('admin-pin-input').value.trim();
+      if (pin !== appState.settings.adminPin) return showToast('رمز المرور غير صحيح!', 'error');
+      adminAuthenticated = true;
+      document.getElementById('admin-pin-input').value = '';
+      renderAdminPortal();
+    }
+
+    function renderAdminPortal() {
+      const currency = getCurrency();
+      const loginBox = document.getElementById('admin-login-box');
+      const dash = document.getElementById('admin-dashboard');
+      if (!adminAuthenticated) {
+        loginBox.classList.remove('hidden');
+        dash.classList.add('hidden');
+        return;
+      }
+      loginBox.classList.add('hidden');
+      dash.classList.remove('hidden');
+
+      const total = appState.orders.length;
+      const active = appState.orders.filter(o => o.status === 'pending' || o.status === 'in_progress').length;
+      const completed = appState.orders.filter(o => o.status === 'completed');
+      const revenue = completed.reduce((s, o) => s + Number(o.grandTotal), 0);
+
+      document.getElementById('stat-total-orders').textContent = total;
+      document.getElementById('stat-active-orders').textContent = active;
+      document.getElementById('stat-completed-orders').textContent = completed.length;
+      document.getElementById('stat-revenue').textContent = `${revenue} ${currency}`;
+      switchAdminTab(currentAdminTab);
+    }
+
+    function switchAdminTab(tab) {
+      currentAdminTab = tab;
+      ['orders', 'drivers', 'catalog', 'settings'].forEach(t => {
+        const view = document.getElementById(`admin-view-${t}`);
+        const btn = document.getElementById(`atab-${t}`);
+        if (view) view.classList.toggle('hidden', t !== tab);
+        if (btn) {
+          btn.className = t === tab
+            ? 'admin-tab-btn px-4 py-2.5 rounded-xl text-sm font-bold transition flex items-center gap-2 bg-cyanx-500 text-white shadow'
+            : 'admin-tab-btn px-4 py-2.5 rounded-xl text-sm font-bold transition flex items-center gap-2 text-slate-500 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-navy-800';
+        }
+      });
+      if (tab === 'orders') renderAdminOrders();
+      if (tab === 'drivers') renderAdminDrivers();
+      if (tab === 'catalog') renderAdminCatalog();
+      if (tab === 'settings') renderAdminSettings();
+    }
+
+    function filterAdminOrders(status) {
+      currentOrderFilter = status;
+      document.querySelectorAll('.ord-filter-btn').forEach(btn => {
+        btn.className = 'ord-filter-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-slate-200 dark:bg-navy-800';
+      });
+      const activeBtn = document.getElementById(`ord-filter-${status}`);
+      if (activeBtn) activeBtn.className = 'ord-filter-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-cyanx-500 text-white';
+      renderAdminOrders();
+    }
+
+    function renderAdminOrders() {
+      const currency = getCurrency();
+      const container = document.getElementById('admin-orders-list');
+      const filtered = currentOrderFilter === 'all' ? appState.orders : appState.orders.filter(o => o.status === currentOrderFilter);
+      if (!filtered.length) {
+        container.innerHTML = `<div class="glass-card rounded-2xl p-8 text-center text-slate-400 font-bold">لا توجد أوردرات في هذا القسم حالياً.</div>`;
+        return;
+      }
+      container.innerHTML = filtered.map(ord => {
+        const isRunning = ord.status === 'in_progress' && ord.arrivedAt;
+        const elapsed = getLiveOrderElapsedSeconds(ord);
+        return `
+          <div class="glass-card rounded-2xl p-5 space-y-4 border border-slate-200 dark:border-slate-700/80">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
+              <div class="flex items-center gap-2.5">
+                <span class="font-black text-cyanx-500 text-base">${ord.id}</span>
+                <span class="font-extrabold text-sm">${ord.customerName}</span>
+                <span class="text-xs text-slate-400">(${ord.customerPhone})</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-bold px-2.5 py-1 rounded-lg ${getStatusBadgeClass(ord.status)}">${getStatusLabel(ord.status)}</span>
+                ${ord.status === 'in_progress' || ord.status === 'completed' ? `<span ${isRunning ? `data-live-timer="${ord.arrivedAt}"` : ''} class="font-mono text-xs font-black px-2.5 py-1 rounded-lg bg-navy-900 text-amber-400 border border-amber-500/30">${formatSecondsToClock(elapsed)}</span>` : ''}
+              </div>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+              <div class="space-y-1">
+                <div><strong>السيارة:</strong> ${ord.carModel}</div>
+                <div><strong>المكان:</strong> ${ord.address}</div>
+                <div><strong>الموعد:</strong> ${ord.date} • ${ord.timeSlot}</div>
+              </div>
+              <div class="space-y-1">
+                <strong>الخدمات المختارة:</strong>
+                <ul class="list-disc list-inside text-slate-300">
+                  ${ord.selectedServices.map(s => `<li>${s.name}${s.subOption ? ` (${s.subOption})` : ''} - ${s.price} ${currency}</li>`).join('')}
+                </ul>
+              </div>
+              <div class="space-y-2">
+                ${ord.hasCustomService ? `
+                  <div class="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30">
+                    <span class="block font-bold text-amber-400 mb-1">خدمة إضافية: ${ord.customServiceText}</span>
+                    <div class="flex items-center gap-2">
+                      <input type="number" id="custom-price-${ord.id}" value="${ord.customServicePrice || 0}" min="0" class="w-24 px-2 py-1 rounded-lg bg-navy-900 border border-slate-700 text-xs font-bold" />
+                      <button onclick="updateCustomServicePrice('${ord.id}')" class="px-2.5 py-1 rounded-lg bg-amber-500 text-navy-950 font-extrabold">اعتماد السعر</button>
+                    </div>
+                  </div>
+                ` : '<span class="text-slate-400">لا توجد خدمات إضافية تقديرية</span>'}
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-200 dark:border-slate-800">
+              <div class="flex items-center gap-2">
+                <label class="text-xs font-bold text-slate-400">الطيار المسؤول:</label>
+                <select onchange="assignOrderDriver('${ord.id}', this.value)" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-navy-900 border border-slate-300 dark:border-slate-700 text-xs font-bold">
+                  <option value="">-- اختر طياراً --</option>
+                  ${appState.drivers.map(d => `<option value="${d.id}" ${ord.driverId === d.id ? 'selected' : ''}>${d.name}</option>`).join('')}
+                </select>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="font-black text-base text-emerald-500 ml-2">الإجمالي: ${ord.grandTotal} ${currency}</span>
+                ${ord.status === 'pending' ? `<button onclick="startOrderTimer('${ord.id}')" class="px-3 py-1.5 rounded-xl bg-cyanx-600 hover:bg-cyanx-500 text-white font-bold text-xs">بدء التنفيذ والعداد</button>` : ''}
+                ${ord.status !== 'completed' && ord.status !== 'cancelled' ? `
+                  <button onclick="completeOrderAndStopTimer('${ord.id}', true)" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-1.5"><i class="fa-brands fa-whatsapp"></i> إنهاء وإرسال الفاتورة للعميل</button>
+                  <button onclick="cancelAdminOrder('${ord.id}')" class="px-3 py-1.5 rounded-xl bg-rose-500/15 text-rose-500 hover:bg-rose-500 hover:text-white font-bold text-xs">إلغاء الأوردر</button>
+                ` : ''}
+                ${ord.status === 'completed' ? `<button onclick="sendOrderInvoiceWhatsApp(appState.orders.find(x => x.id === '${ord.id}'))" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-1.5"><i class="fa-brands fa-whatsapp"></i> إعادة إرسال الفاتورة</button>` : ''}
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function updateCustomServicePrice(orderId) {
+      const ord = appState.orders.find(o => o.id === orderId);
+      const input = document.getElementById(`custom-price-${orderId}`);
+      if (!ord || !input) return;
+      ord.customServicePrice = Math.max(0, Number(input.value) || 0);
+      ord.grandTotal = Number(ord.baseTotal) + ord.customServicePrice;
+      saveState();
+      showToast(`تم تحديث سعر الخدمة الإضافية! الإجمالي الجديد: ${ord.grandTotal} ${getCurrency()}`, 'success');
+      renderAdminPortal();
+    }
+
+    function assignOrderDriver(orderId, driverId) {
+      const ord = appState.orders.find(o => o.id === orderId);
+      if (!ord) return;
+      ord.driverId = driverId;
+      saveState();
+      showToast('تم إسناد الأوردر للطيار بنجاح.', 'success');
+    }
+
+    function cancelAdminOrder(orderId) {
+      const ord = appState.orders.find(o => o.id === orderId);
+      if (!ord) return;
+      ord.status = 'cancelled';
+      saveState();
+      showToast('تم إلغاء الأوردر وتحرير الموعد.', 'warning');
+      renderAdminPortal();
+    }
+
+    function addDriver() {
+      const name = document.getElementById('new-driver-name').value.trim();
+      const phone = document.getElementById('new-driver-phone').value.trim();
+      const password = document.getElementById('new-driver-pass').value.trim();
+      if (!name || !password) return showToast('يرجى كتابة اسم الطيار وكلمة المرور.', 'error');
+      appState.drivers.push({ id: 'drv_' + Date.now(), name, phone, password });
+      saveState();
+      document.getElementById('new-driver-name').value = '';
+      document.getElementById('new-driver-phone').value = '';
+      document.getElementById('new-driver-pass').value = '';
+      showToast('تم إضافة الطيار وتعيين كلمة المرور بنجاح!', 'success');
+      renderAdminDrivers();
+    }
+
+    function removeDriver(driverId) {
+      appState.drivers = appState.drivers.filter(d => d.id !== driverId);
+      saveState();
+      showToast('تم حذف الطيار من القائمة.', 'warning');
+      renderAdminDrivers();
+    }
+
+    function renderAdminDrivers() {
+      const currency = getCurrency();
+      const grid = document.getElementById('admin-drivers-grid');
+      const allOpenCompleted = appState.orders.filter(o => o.driverId && !o.shiftClosed && o.status === 'completed');
+      const totalOpenShiftsCash = allOpenCompleted.reduce((s, o) => s + Number(o.grandTotal), 0);
+      const cashBannerEl = document.getElementById('all-open-shifts-cash');
+      if (cashBannerEl) cashBannerEl.textContent = `${totalOpenShiftsCash} ${currency}`;
+
+      if (!appState.drivers.length) {
+        grid.innerHTML = `<div class="col-span-full glass-card rounded-2xl p-8 text-center text-slate-400 font-bold">لا يوجد طيارون مسجلون حالياً.</div>`;
+      } else {
+        grid.innerHTML = appState.drivers.map(drv => {
+          const driverOpenOrders = appState.orders.filter(o => o.driverId === drv.id && !o.shiftClosed && o.status !== 'cancelled');
+          const completedOrders = driverOpenOrders.filter(o => o.status === 'completed');
+          const activeOrders = driverOpenOrders.filter(o => o.status === 'in_progress' || o.status === 'pending');
+          const totalCash = completedOrders.reduce((s, o) => s + Number(o.grandTotal), 0);
+          const totalWorkSeconds = completedOrders.reduce((s, o) => s + (Number(o.washDurationSeconds) || 0), 0);
+
+          return `
+            <div class="glass-card rounded-2xl p-5 flex flex-col justify-between space-y-4 border border-slate-200 dark:border-slate-700/80">
+              <div class="space-y-4">
+                <div class="flex items-start justify-between gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
+                  <div class="flex items-center gap-3">
+                    <div class="w-11 h-11 rounded-xl bg-cyanx-500/15 text-cyanx-500 flex items-center justify-center text-lg font-black"><i class="fa-solid fa-motorcycle"></i></div>
+                    <div>
+                      <h4 class="font-extrabold text-base">${drv.name}</h4>
+                      <div class="flex flex-wrap items-center gap-2 text-xs text-slate-400 mt-0.5">
+                        <span><i class="fa-solid fa-phone ml-1 text-cyanx-500"></i>${drv.phone || 'بدون رقم'}</span>
+                        <span>•</span>
+                        <span>الباسورد: <code class="font-black text-cyanx-400 bg-slate-200 dark:bg-navy-900 px-1.5 py-0.5 rounded">${drv.password}</code></span>
+                      </div>
+                    </div>
+                  </div>
+                  <button onclick="removeDriver('${drv.id}')" title="حذف الطيار" class="text-rose-500 hover:bg-rose-500/15 p-2 rounded-lg text-xs transition"><i class="fa-solid fa-trash"></i></button>
+                </div>
+
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
+                  <div class="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25"><span class="block text-[10px] text-slate-400">مكتملة بالشيفت</span><span class="font-black text-base text-emerald-500">${completedOrders.length}</span></div>
+                  <div class="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/25"><span class="block text-[10px] text-slate-400">جاري / انتظار</span><span class="font-black text-base text-amber-500">${activeOrders.length}</span></div>
+                  <div class="p-2.5 rounded-xl bg-cyanx-500/10 border border-cyanx-500/25"><span class="block text-[10px] text-slate-400">وقت العداد</span><span class="font-black text-xs text-cyanx-400 mt-1 block">${totalWorkSeconds > 0 ? formatSecondsToClock(totalWorkSeconds) : '00:00:00'}</span></div>
+                  <div class="p-2.5 rounded-xl bg-purple-500/10 border border-purple-500/25"><span class="block text-[10px] text-slate-400">تحصيل اليوم</span><span class="font-black text-base text-purple-400">${totalCash} ${currency}</span></div>
+                </div>
+              </div>
+
+              <button onclick="openCloseDriverShiftModal('${drv.id}')"
+                class="w-full py-3 px-4 rounded-xl ${completedOrders.length > 0 ? 'bg-amber-500 hover:bg-amber-400 text-navy-950 shadow-lg shadow-amber-500/20' : 'bg-slate-200 dark:bg-navy-800 text-slate-400'} font-extrabold text-xs transition flex items-center justify-center gap-2">
+                <i class="fa-solid fa-vault"></i> تقفيل شيفت اليوم لـ ${drv.name} (${totalCash} ${currency})
+              </button>
+            </div>
+          `;
+        }).join('');
+      }
+
+      const logDrvFilter = document.getElementById('shift-log-driver-filter');
+      if (logDrvFilter) {
+        const prevVal = logDrvFilter.value || 'all';
+        logDrvFilter.innerHTML = `<option value="all">كل الطيارين</option>` + appState.drivers.map(d => `<option value="${d.id}">${d.name}</option>`).join('');
+        logDrvFilter.value = prevVal;
+      }
+      renderShiftLogs();
+    }
+
+    function openCloseDriverShiftModal(driverId) {
+      const currency = getCurrency();
+      const drv = appState.drivers.find(d => d.id === driverId);
+      if (!drv) return;
+      const completedOrders = appState.orders.filter(o => o.driverId === driverId && !o.shiftClosed && o.status === 'completed');
+      if (completedOrders.length === 0) return showToast(`لا توجد أوردرات مكتملة لتقفيلها لـ ${drv.name}.`, 'warning');
+
+      const grossAmount = completedOrders.reduce((s, o) => s + Number(o.grandTotal), 0);
+      const totalSeconds = completedOrders.reduce((s, o) => s + (Number(o.washDurationSeconds) || 0), 0);
+
+      openModal(`
+        <div class="space-y-4">
+          <h3 class="font-extrabold text-lg">تقفيل شيفت اليوم: ${drv.name}</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            <div>
+              <label class="block font-bold mb-1 text-slate-400">خصومات / عهدة / بنزين:</label>
+              <input type="number" id="shift-deduction-input" value="0" min="0" oninput="recalcShiftNet(${grossAmount})" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-navy-900 border border-slate-300 dark:border-slate-700 font-bold" />
+            </div>
+            <div>
+              <label class="block font-bold mb-1 text-slate-400">ملاحظات:</label>
+              <input type="text" id="shift-notes-input" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-navy-900 border border-slate-300 dark:border-slate-700" />
+            </div>
+          </div>
+          <div class="p-4 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex justify-between items-center font-black">
+            <span>صافي التوريد (${formatArabicDuration(totalSeconds)}):</span>
+            <span id="shift-net-display" class="text-xl text-emerald-500">${grossAmount} ${currency}</span>
+          </div>
+          <div class="flex gap-2">
+            <button onclick="confirmCloseDriverShift('${drv.id}')" class="flex-1 py-3 rounded-xl bg-emerald-600 text-white font-extrabold text-sm">تأكيد تقفيل الشيفت</button>
+            <button onclick="closeModal()" class="py-3 px-4 rounded-xl bg-slate-200 dark:bg-navy-700 font-bold text-xs">إلغاء</button>
+          </div>
+        </div>
+      `);
+    }
+
+    function recalcShiftNet(grossAmount) {
+      const ded = Math.max(0, Number(document.getElementById('shift-deduction-input')?.value) || 0);
+      const el = document.getElementById('shift-net-display');
+      if (el) el.textContent = `${Math.max(0, grossAmount - ded)} ${getCurrency()}`;
+    }
+
+    function confirmCloseDriverShift(driverId) {
+      const drv = appState.drivers.find(d => d.id === driverId);
+      if (!drv) return;
+      const shiftOrders = appState.orders.filter(o => o.driverId === driverId && !o.shiftClosed && o.status === 'completed');
+      if (!shiftOrders.length) return closeModal();
+
+      const grossAmount = shiftOrders.reduce((s, o) => s + Number(o.grandTotal), 0);
+      const deduction = Math.max(0, Number(document.getElementById('shift-deduction-input')?.value) || 0);
+      const netAmount = Math.max(0, grossAmount - deduction);
+      const notes = (document.getElementById('shift-notes-input')?.value || '').trim();
+      const totalSeconds = shiftOrders.reduce((s, o) => s + (Number(o.washDurationSeconds) || 0), 0);
+      const orderIds = shiftOrders.map(o => o.id);
+      shiftOrders.forEach(o => { o.shiftClosed = true; });
+
+      const shiftRecord = {
+        id: 'SHF-' + Math.floor(1000 + Math.random() * 9000),
+        driverId: drv.id,
+        driverName: drv.name,
+        dateISO: getTodayISO(0),
+        closedAt: new Date().toLocaleString('ar-EG'),
+        ordersCount: shiftOrders.length,
+        orderIds,
+        grossAmount,
+        deduction,
+        totalAmount: netAmount,
+        totalWorkSeconds: totalSeconds,
+        notes
+      };
+      appState.shiftLogs.unshift(shiftRecord);
+      saveState();
+      renderAdminDrivers();
+
+      const brandName = getBrandName();
+      const currency = getCurrency();
+      const waReceipt = `تقرير تقفيل شيفت اليوم - *${brandName}* 📋✅
+الطيار: ${drv.name}
+الأوردرات: ${orderIds.join(', ')}
+صافي المورد: ${netAmount} ${currency}`;
+      const waUrl = `https://wa.me/${appState.settings.whatsappNumber}?text=${encodeURIComponent(waReceipt)}`;
+
+      openModal(`
+        <div class="space-y-4 text-center">
+          <h3 class="text-lg font-extrabold">تم تقفيل شيفت ${drv.name} بنجاح!</h3>
+          <pre class="bg-slate-100 dark:bg-navy-900 p-3.5 rounded-xl text-right text-xs whitespace-pre-wrap">${waReceipt}</pre>
+          <div class="flex gap-2">
+            <a href="${waUrl}" target="_blank" class="flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 text-white font-bold text-xs">إرسال واتساب</a>
+            <button onclick="closeModal()" class="py-2.5 px-4 rounded-xl bg-slate-200 dark:bg-navy-700 font-bold text-xs">تم</button>
+          </div>
+        </div>
+      `);
+    }
+
+    function openCloseAllShiftsModal() {
+      const currency = getCurrency();
+      const items = appState.drivers.map(drv => {
+        const orders = appState.orders.filter(o => o.driverId === drv.id && !o.shiftClosed && o.status === 'completed');
+        return { drv, orders, total: orders.reduce((s, o) => s + Number(o.grandTotal), 0) };
+      }).filter(x => x.orders.length > 0);
+      if (!items.length) return showToast('لا توجد شيفتات مفتوحة لتقفيلها.', 'warning');
+      const grandTotal = items.reduce((s, x) => s + x.total, 0);
+
+      openModal(`
+        <div class="space-y-4">
+          <h3 class="font-extrabold text-lg">تقفيل شيفت اليوم لجميع الطيارين</h3>
+          <div class="p-3.5 rounded-xl bg-emerald-500/15 flex justify-between font-black">
+            <span>الإجمالي:</span>
+            <span class="text-emerald-500">${grandTotal} ${currency}</span>
+          </div>
+          <div class="flex gap-2">
+            <button onclick="confirmCloseAllShifts()" class="flex-1 py-3 rounded-xl bg-amber-500 text-navy-950 font-extrabold text-sm">تأكيد</button>
+            <button onclick="closeModal()" class="py-3 px-4 rounded-xl bg-slate-200 dark:bg-navy-700 font-bold text-xs">إلغاء</button>
+          </div>
+        </div>
+      `);
+    }
+
+    function confirmCloseAllShifts() {
+      appState.drivers.forEach(drv => {
+        const shiftOrders = appState.orders.filter(o => o.driverId === drv.id && !o.shiftClosed && o.status === 'completed');
+        if (shiftOrders.length > 0) {
+          const amount = shiftOrders.reduce((s, o) => s + Number(o.grandTotal), 0);
+          const orderIds = shiftOrders.map(o => o.id);
+          shiftOrders.forEach(o => { o.shiftClosed = true; });
+          appState.shiftLogs.unshift({
+            id: 'SHF-' + Math.floor(1000 + Math.random() * 9000),
+            driverId: drv.id,
+            driverName: drv.name,
+            dateISO: getTodayISO(0),
+            closedAt: new Date().toLocaleString('ar-EG'),
+            ordersCount: shiftOrders.length,
+            orderIds,
+            grossAmount: amount,
+            deduction: 0,
+            totalAmount: amount,
+            notes: 'تقفيل جماعي'
+          });
+        }
+      });
+      saveState();
+      closeModal();
+      showToast('تم تقفيل شيفت الجميع بنجاح!', 'success');
+      renderAdminDrivers();
+    }
+
+    function renderShiftLogs() {
+      const currency = getCurrency();
+      const logsContainer = document.getElementById('shift-logs-container');
+      if (!logsContainer) return;
+      const drvFilter = document.getElementById('shift-log-driver-filter')?.value || 'all';
+      const dateFilter = document.getElementById('shift-log-date-filter')?.value || '';
+      const filteredLogs = appState.shiftLogs.filter(log => (drvFilter === 'all' || log.driverId === drvFilter) && (!dateFilter || log.dateISO === dateFilter));
+      if (!filteredLogs.length) {
+        logsContainer.innerHTML = `<p class="text-slate-400 text-center py-4">لا توجد تقفيلات شيفت مطابقة.</p>`;
+        return;
+      }
+      logsContainer.innerHTML = filteredLogs.map(log => `
+        <div class="p-3.5 rounded-xl bg-slate-100 dark:bg-navy-900 flex flex-wrap items-center justify-between gap-3">
+          <div><strong class="text-amber-500">${log.id}</strong> - <strong class="text-cyanx-500">${log.driverName}</strong> <span class="text-slate-400">(${log.closedAt})</span></div>
+          <div class="font-black text-emerald-500">${log.totalAmount} ${currency}</div>
+        </div>
+      `).join('');
+    }
+
+    function clearShiftLogFilters() {
+      document.getElementById('shift-log-driver-filter').value = 'all';
+      document.getElementById('shift-log-date-filter').value = '';
+      renderShiftLogs();
+    }
+
+    function renderAdminCatalog() {
+      const currency = getCurrency();
+      const catSelect = document.getElementById('new-item-cat');
+      catSelect.innerHTML = appState.categories.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+      const list = document.getElementById('admin-catalog-list');
+      list.innerHTML = appState.categories.map(cat => `
+        <div class="glass-card rounded-2xl p-5 space-y-3">
+          <div class="flex items-center justify-between border-b border-slate-200 dark:border-slate-700 pb-2.5">
+            <h4 class="font-extrabold text-cyanx-500">${cat.name}</h4>
+            <button onclick="removeCategory('${cat.id}')" class="px-2.5 py-1 rounded-lg bg-rose-500/15 text-rose-500 text-xs font-bold">حذف القسم</button>
+          </div>
+          <div class="space-y-2">
+            ${cat.items.map(item => `
+              <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-100 dark:bg-navy-900 text-xs">
+                <span class="font-bold">${item.name}</span>
+                <div class="flex items-center gap-3">
+                  <span class="font-black text-emerald-500">${item.price} ${currency}</span>
+                  <button onclick="removeServiceItem('${cat.id}', '${item.id}')" class="text-rose-500"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function addCategory() {
+      const name = document.getElementById('new-cat-name').value.trim();
+      if (!name) return showToast('اكتب اسم القسم أولاً.', 'error');
+      appState.categories.push({ id: 'cat_' + Date.now(), name, items: [] });
+      saveState();
+      document.getElementById('new-cat-name').value = '';
+      renderAdminCatalog();
+    }
+
+    function removeCategory(catId) {
+      appState.categories = appState.categories.filter(c => c.id !== catId);
+      saveState();
+      renderAdminCatalog();
+    }
+
+    function addServiceItem() {
+      const catId = document.getElementById('new-item-cat').value;
+      const name = document.getElementById('new-item-name').value.trim();
+      const price = Number(document.getElementById('new-item-price').value);
+      const subsRaw = document.getElementById('new-item-subs').value.trim();
+      if (!catId || !name || isNaN(price) || price <= 0) return showToast('أكمل بيانات الصنف.', 'error');
+      const subOptions = subsRaw ? subsRaw.split(/[,،/]/).map(s => s.trim()).filter(Boolean) : [];
+      const cat = appState.categories.find(c => c.id === catId);
+      if (cat) {
+        cat.items.push({ id: 'srv_' + Date.now(), name, price, subOptions });
+        saveState();
+        document.getElementById('new-item-name').value = '';
+        document.getElementById('new-item-price').value = '';
+        document.getElementById('new-item-subs').value = '';
+        renderAdminCatalog();
+      }
+    }
+
+    function removeServiceItem(catId, itemId) {
+      const cat = appState.categories.find(c => c.id === catId);
+      if (!cat) return;
+      cat.items = cat.items.filter(i => i.id !== itemId);
+      saveState();
+      renderAdminCatalog();
+    }
+
+    function renderAdminSettings() {
+      const toggleBtn = document.getElementById('admin-booking-toggle-btn');
+      toggleBtn.textContent = appState.settings.bookingOpen ? 'الحجز مفتوح حالياً (اضغط للإغلاق)' : 'الحجز مغلق حالياً (اضغط للتشغيل)';
+      toggleBtn.className = appState.settings.bookingOpen
+        ? 'px-4 py-2 rounded-xl font-extrabold text-xs bg-emerald-600 text-white shadow'
+        : 'px-4 py-2 rounded-xl font-extrabold text-xs bg-rose-600 text-white shadow';
+      document.getElementById('admin-whatsapp-input').value = appState.settings.whatsappNumber;
+      document.getElementById('admin-interval-select').value = String(appState.settings.slotIntervalMinutes);
+    }
+
+    function toggleBookingStatus() {
+      appState.settings.bookingOpen = !appState.settings.bookingOpen;
+      saveState();
+      renderAdminSettings();
+    }
+
+    function saveSystemSettings() {
+      const wa = document.getElementById('admin-whatsapp-input').value.replace(/\D/g, '');
+      const interval = Number(document.getElementById('admin-interval-select').value);
+      if (!wa) return showToast('يرجى إدخال رقم واتساب صحيح.', 'error');
+      appState.settings.whatsappNumber = wa;
+      appState.settings.slotIntervalMinutes = interval;
+      saveState();
+      showToast('تم حفظ الإعدادات بنجاح!', 'success');
+    }
+
+    function updateAdminPin() {
+      const newPin = document.getElementById('admin-new-pin').value.trim();
+      if (newPin.length < 4) return showToast('الرمز 4 أرقام على الأقل.', 'error');
+      appState.settings.adminPin = newPin;
+      saveState();
+      document.getElementById('admin-new-pin').value = '';
+      showToast('تم تحديث رمز المدير!', 'success');
+    }
+
+    function resetDemoData() {
+      localStorage.removeItem(STORAGE_KEY);
+      appState = loadState();
+      applyBrandConfig();
+      showToast('تمت إعادة ضبط البيانات الافتراضية.', 'info');
+      renderAdminPortal();
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      applyBrandConfig();
+      initSecretBrandTrigger();
+      startLiveTimersTicker();
+
+      const params = new URLSearchParams(window.location.search);
+      switchPortal('customer');
+      if (params.has('admin')) openStaffAccessModal();
+    });
+  </script>
+ 
+
+<script>
+/* بديل السكريبتين الإضافيين. appState متعرف بـ let فمينفعش نوصله بـ window.appState */
+(() => {
+  const STATION_CAPACITY = 1; // عدد مسارات الغسيل في المغسلة
+  const KEY = 'cw_custom_intervals_v1';
+  const $ = id => document.getElementById(id);
+  const sum = list => list.reduce((s, o) => s + Number(o.grandTotal || 0), 0);
+  const wrap = (fn, after) => function (...a) { const r = fn.apply(this, a); after(...a); return r; };
+
+  // تنظيف النصوص لمنع حقن أكواد HTML من خانات الإدخال
+  const clean = v => {
+    if (typeof v === 'string') return v.replace(/[<>"'`\\]/g, '');
+    if (v && typeof v === 'object') Object.keys(v).forEach(k => { v[k] = clean(v[k]); });
+    return v;
+  };
+  // أوردر المغسلة المفتوح ملوش طيار أبداً
+  const normalize = () => {
+    clean(appState);
+    appState.orders.forEach(o => { if (o.locationType === 'station' && !o.shiftClosed) o.driverId = ''; });
+  };
+  const origSave = saveState;
+  saveState = () => { normalize(); origSave(); };
+
+  // التاريخ بالتوقيت المحلي (القديم كان UTC وبيغلط بعد نص الليل)
+  getTodayISO = (offset = 0) => {
+    const d = new Date();
+    d.setDate(d.getDate() + offset);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+  bookingDraft.selectedDate = getTodayISO();
+  saveState();
+
+  /* المواعيد: سعة منفصلة للمغسلة والمتنقل + قفل المواعيد اللي فاتت */
+  const slotState = (slot, index) => {
+    const type = bookingDraft.locationType;
+    const cap = type === 'mobile' ? appState.drivers.length : STATION_CAPACITY;
+    const count = appState.orders.filter(o => o.date === bookingDraft.selectedDate && o.timeSlot === slot &&
+      o.locationType === type && o.status !== 'cancelled').length;
+    const now = new Date();
+    const past = bookingDraft.selectedDate === getTodayISO() &&
+      600 + index * Number(appState.settings.slotIntervalMinutes) <= now.getHours() * 60 + now.getMinutes();
+    return past ? 'فات' : count >= cap ? 'محجوز' : '';
+  };
+  const slots = () => generateDailyTimeSlots(Number(appState.settings.slotIntervalMinutes) || 45);
+  renderDaysAndSlots = wrap(renderDaysAndSlots, () => {
+    const all = slots();
+    $('timeslots-selector').innerHTML = all.map((s, i) => {
+      const why = slotState(s, i);
+      const style = why ? 'opacity-40 line-through cursor-not-allowed'
+        : bookingDraft.selectedTime === s ? 'bg-emerald-600 text-white' : 'hover:border-cyanx-500';
+      return `<button type="button" ${why ? 'disabled' : `onclick="selectBookingSlot('${s}')"`}
+        class="py-2.5 px-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-bold ${style}">${s}${why ? ` (${why})` : ''}</button>`;
+    }).join('');
+  });
+  selectLocationType = wrap(selectLocationType, (type, update = true) => {
+    if (!update) return;
+    bookingDraft.selectedTime = '';
+    renderDaysAndSlots();
+    updateSummary();
+  });
+
+  const origSubmit = submitCustomerOrder;
+  submitCustomerOrder = () => {
+    const i = slots().indexOf(bookingDraft.selectedTime);
+    if (i >= 0 && slotState(bookingDraft.selectedTime, i)) {
+      bookingDraft.selectedTime = '';
+      renderDaysAndSlots();
+      return showToast('الموعد ده مبقاش متاح، اختار غيره.', 'error');
+    }
+    const before = appState.orders.length;
+    origSubmit();
+    if (appState.orders.length === before) return;
+    const o = appState.orders[0];
+    if (o.locationType === 'mobile') {
+      const load = d => appState.orders.filter(x => x !== o && x.driverId === d.id && x.date === o.date &&
+        x.timeSlot === o.timeSlot && x.status !== 'cancelled').length;
+      o.driverId = [...appState.drivers].sort((a, b) => load(a) - load(b))[0]?.id || '';
+      saveState();
+    }
+    $('cust-address').value = '';
+    $('toggle-custom-btn').innerHTML = '<i class="fa-solid fa-plus"></i> إضافة خدمات أخرى (سعر تقديري)';
+  };
+
+  /* تغيير أوردر المغسلة لمتنقل بإيد المدير بس */
+  const find = id => appState.orders.find(o => o.id === id);
+  assignOrderDriver = (id, driverId) => {
+    const o = find(id);
+    if (!o || o.shiftClosed || ['completed', 'cancelled'].includes(o.status)) return renderAdminOrders();
+    if (o.locationType === 'station' && driverId) {
+      openModal(`<div class="space-y-3"><h3 class="font-extrabold">تحويل ${o.id} لغسيل متنقل</h3>
+        <input id="move-address" placeholder="عنوان العميل" class="w-full px-3 py-2 rounded-xl border bg-transparent">
+        <button onclick="confirmMove('${o.id}','${driverId}')" class="px-4 py-2 rounded-xl bg-cyanx-600 text-white font-bold text-xs">تأكيد التحويل</button>
+        <button onclick="closeModal(); renderAdminOrders()" class="px-4 py-2 text-xs font-bold">إلغاء</button></div>`);
+      return;
+    }
+    if (o.fromStation && !driverId) {
+      Object.assign(o, { locationType: 'station', address: 'في مقر المغسلة', coords: null, status: 'pending', fromStation: false });
+      delete o.arrivedAt;
+    }
+    o.driverId = driverId;
+    saveState();
+    renderAdminPortal();
+    showToast('تم تحديث الأوردر.', 'success');
+  };
+  window.confirmMove = (id, driverId) => {
+    const o = find(id), address = $('move-address').value.trim();
+    if (!address) return showToast('اكتب عنوان العميل.', 'error');
+    Object.assign(o, { locationType: 'mobile', address, driverId, fromStation: true, status: 'pending' });
+    delete o.arrivedAt;
+    saveState();
+    closeModal();
+    renderAdminPortal();
+    showToast('اتحول لمتنقل واتحسب على الطيار.', 'success');
+  };
+  renderAdminOrders = wrap(renderAdminOrders, () => {
+    document.querySelectorAll('#admin-orders-list select').forEach(sel => {
+      const o = find(sel.getAttribute('onchange').split("'")[1]);
+      if (o.locationType === 'station' || o.fromStation) sel.options[0].textContent = 'في المغسلة (بدون طيار)';
+      sel.disabled = o.shiftClosed || ['completed', 'cancelled'].includes(o.status);
+    });
+  });
+
+  const origComplete = completeOrderAndStopTimer;
+  completeOrderAndStopTimer = (id, send) => {
+    const o = find(id);
+    if (!o || o.status === 'completed') return;
+    if (o.locationType === 'mobile' && !o.driverId) return showToast('اختار طيار للأوردر الأول.', 'error');
+    origComplete(id, send);
+  };
+  const origPrice = updateCustomServicePrice;
+  updateCustomServicePrice = id => find(id)?.shiftClosed
+    ? showToast('الشيفت اتقفل، مينفعش تعدل السعر.', 'error') : origPrice(id);
+
+  const origRemove = removeDriver;
+  removeDriver = id => {
+    if (appState.orders.some(o => o.driverId === id && !o.shiftClosed && o.status === 'completed'))
+      return showToast('قفّل شيفت الطيار قبل ما تحذفه.', 'error');
+    if (!confirm('متأكد من حذف الطيار؟')) return;
+    appState.orders.forEach(o => { if (o.driverId === id && !o.shiftClosed) o.driverId = ''; });
+    origRemove(id);
+  };
+  const guard = (fn, msg) => (...a) => { if (confirm(msg)) fn(...a); };
+  removeCategory = guard(removeCategory, 'حذف القسم بكل أصنافه؟');
+  resetDemoData = guard(resetDemoData, 'هيتمسح كل الأوردرات والإعدادات. متأكد؟');
+
+  /* شيفت المغسلة */
+  const stationDone = () => appState.orders.filter(o => o.locationType === 'station' && !o.shiftClosed && o.status === 'completed');
+  window.closeStationShift = () => {
+    const list = stationDone(), total = sum(list);
+    if (!list.length) return showToast('مفيش أوردرات مغسلة مكتملة لتقفيلها.', 'warning');
+    if (!confirm(`تقفيل شيفت المغسلة: ${list.length} أوردر بإجمالي ${total} ${getCurrency()}؟`)) return;
+    appState.shiftLogs.unshift({
+      id: 'SHF-STN-' + Date.now().toString().slice(-6), driverId: 'station', driverName: 'المغسلة',
+      dateISO: getTodayISO(), closedAt: new Date().toLocaleString('ar-EG'), ordersCount: list.length,
+      orderIds: list.map(o => o.id), grossAmount: total, deduction: 0, totalAmount: total
+    });
+    list.forEach(o => { o.shiftClosed = true; });
+    saveState();
+    renderAdminPortal();
+    showToast('تم تقفيل شيفت المغسلة.', 'success');
+  };
+  renderAdminDrivers = wrap(renderAdminDrivers, () => {
+    let box = $('station-shift');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'station-shift';
+      box.className = 'glass-card rounded-2xl p-5 flex flex-wrap items-center justify-between gap-3';
+      $('admin-view-drivers').firstElementChild.after(box);
+    }
+    const list = stationDone();
+    box.innerHTML = `<div><h3 class="font-extrabold">شيفت المغسلة</h3>
+      <p class="text-sm">${list.length} أوردر مكتمل، الإجمالي ${sum(list)} ${getCurrency()}</p></div>
+      <button onclick="closeStationShift()" class="px-4 py-3 rounded-xl bg-cyanx-600 text-white font-extrabold text-xs">تقفيل شيفت المغسلة</button>`;
+    const filter = $('shift-log-driver-filter'), prev = filter.value;
+    filter.add(new Option('المغسلة', 'station'));
+    filter.value = prev;
+  });
+  // الإحصائيات العلوية للشيفت المفتوح فقط
+  renderAdminPortal = wrap(renderAdminPortal, () => {
+    if (!adminAuthenticated) return;
+    const open = appState.orders.filter(o => !o.shiftClosed && o.status !== 'cancelled');
+    const done = open.filter(o => o.status === 'completed');
+    $('stat-total-orders').textContent = open.length;
+    $('stat-active-orders').textContent = open.length - done.length;
+    $('stat-completed-orders').textContent = done.length;
+    $('stat-revenue').textContent = `${sum(done)} ${getCurrency()}`;
+  });
+
+  /* الفاصل الزمني: 120 دقيقة + إضافة وحذف يدوي */
+  const custom = () => { try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch { return []; } };
+  renderAdminSettings = wrap(renderAdminSettings, () => {
+    const sel = $('admin-interval-select'), current = Number(appState.settings.slotIntervalMinutes);
+    sel.innerHTML = [...new Set([30, 45, 60, 90, 120, ...custom(), current])].sort((a, b) => a - b)
+      .map(m => `<option value="${m}">${m} دقيقة</option>`).join('');
+    sel.value = current;
+    let box = $('interval-box');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'interval-box';
+      box.className = 'flex flex-wrap items-center gap-2 mt-2 text-xs font-bold';
+      sel.parentElement.after(box);
+    }
+    box.innerHTML = `<input id="new-interval" type="number" min="5" max="720" placeholder="دقائق" class="w-24 px-2 py-2 rounded-lg border bg-transparent">
+      <button onclick="editInterval(Number(document.getElementById('new-interval').value))" class="px-3 py-2 rounded-lg bg-amber-500 text-navy-950">إضافة وقت</button>` +
+      custom().map(m => `<button onclick="editInterval(${m}, true)" class="px-3 py-2 rounded-lg border">${m} د ✕</button>`).join('');
+  });
+  window.editInterval = (m, remove) => {
+    if (!(m >= 5 && m <= 720)) return showToast('اكتب رقم من 5 لـ 720.', 'error');
+    localStorage.setItem(KEY, JSON.stringify(remove ? custom().filter(x => x !== m) : [...new Set([...custom(), m])]));
+    if (!remove) appState.settings.slotIntervalMinutes = m;
+    else if (appState.settings.slotIntervalMinutes === m) appState.settings.slotIntervalMinutes = 45;
+    saveState();
+    renderAdminSettings();
+  };
+
+  // مزامنة بين التابات المفتوحة على نفس الجهاز
+  window.addEventListener('storage', e => {
+    if (e.key !== STORAGE_KEY) return;
+    appState = loadState();
+    if (!$('portal-admin').classList.contains('hidden')) renderAdminPortal();
+    else if (!$('portal-driver').classList.contains('hidden')) renderDriverPortal();
+    else renderCustomerPortal();
+  });
+  // أيقونات مش موجودة في النسخة المجانية من Font Awesome
+  window.addEventListener('DOMContentLoaded', () => {
+    document.querySelector('.fa-car-wash')?.classList.replace('fa-car-wash', 'fa-car-side');
+    document.querySelector('.fa-sparkles')?.classList.replace('fa-sparkles', 'fa-wand-magic-sparkles');
+  });
+})();
+</script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="sync.js"></script>
+</body>
+</html>
