@@ -122,6 +122,13 @@
     else if (shown('portal-driver')) renderDriverPortal();
     else { renderCustomerCategories(); renderDaysAndSlots(); updateSummary(); }
   };
+  // لوحة المدير ما تفتحش غير على جهاز مربوط بالمزامنة
+  const origVerify = verifyAdminPin;
+  verifyAdminPin = () => {
+    if (staff) return origVerify();
+    showToast('اربط الجهاز الأول، وبعدين ادخل رمز المدير.', 'error');
+    linkDevice();
+  };
   const apply = v => {
     const byNew = (a, b) => String(b.createdAt || b._t).localeCompare(String(a.createdAt || a._t));
     const byOld = (a, b) => (a._t || 0) - (b._t || 0);
